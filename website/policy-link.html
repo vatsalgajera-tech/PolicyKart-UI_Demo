@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Personalized Policy Offer &amp; Application</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/css/styles.css" rel="stylesheet">
+</head>
+<body class="pk-auth-bg">
+  <!-- Top Header -->
+  <nav class="pk-auth-nav sticky-top">
+    <div class="container py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <a href="index.html" class="pk-brand-badge">
+        <span class="pk-brand-icon"><i class="bi bi-shield-fill-check"></i></span>
+        <span>PolicyKart</span>
+      </a>
+      <div class="d-flex align-items-center gap-3">
+        <span class="small text-muted d-none d-sm-inline"><i class="bi bi-lock-fill text-success me-1"></i>256-Bit Encrypted Application</span>
+        <a href="index.html" class="btn btn-sm btn-outline-secondary">Portal Sign In</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <!-- Blocked / Invalid Link View -->
+    <div id="blockedView" class="pk-card p-5 text-center d-none">
+      <i class="bi bi-link-45deg display-3 text-danger"></i>
+      <h3 class="fw-bold mt-2" id="blockedTitle">Link Unavailable</h3>
+      <p class="text-muted mb-4" id="blockedDesc"></p>
+      <a href="index.html" class="btn btn-pk">Return to Portal</a>
+    </div>
+
+    <!-- Main Flow View -->
+    <div id="journeyView" class="d-none">
+      <!-- Agent & Customer Banner -->
+      <div class="pk-card p-3 p-md-4 mb-4 bg-white">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+          <div>
+            <div class="small text-muted">Personalized Insurance Recommendation For</div>
+            <h4 class="fw-bold mb-1" id="custHeading"></h4>
+            <p class="mb-0 text-secondary small" id="agentMessage"></p>
+          </div>
+          <div class="text-md-end">
+            <div class="small text-muted">Curated by Advisor</div>
+            <div class="fw-semibold" id="agentBadge"></div>
+            <div class="small text-muted">Offer Ref: <code id="tokenBadge"></code> &bull; Valid until: <span id="expiryBadge"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stepper -->
+      <div class="pk-stepper mb-4">
+        <div class="pk-step active" id="stp1"><span class="badge bg-success rounded-circle">1</span> Compare &amp; Select Policies</div>
+        <div class="pk-step" id="stp2"><span class="badge bg-secondary rounded-circle">2</span> Proposal Form &amp; Documents</div>
+        <div class="pk-step" id="stp3"><span class="badge bg-secondary rounded-circle">3</span> Payable Summary &amp; Payment</div>
+        <div class="pk-step" id="stp4"><span class="badge bg-secondary rounded-circle">4</span> Confirmation &amp; Account</div>
+      </div>
+
+      <!-- Step 1: Policy Comparison -->
+      <div id="step1Pane">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-0">Recommended Eligible Policies</h5>
+            <div class="small text-muted">Filtered for your age &amp; income eligibility. Select one or more policies to compare and apply.</div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-outline-pk fw-semibold" onclick="openCompareAllModal()">
+              <i class="bi bi-layout-split me-1"></i>Compare Side-by-Side
+            </button>
+            <button class="btn btn-pk fw-semibold" onclick="goToStep2()">
+              Continue to Proposal Form <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </div>
+        </div>
+        <div class="row g-3" id="policyCompareGrid"></div>
+      </div>
+
+      <!-- Step 2: Application Form -->
+      <div id="step2Pane" class="d-none">
+        <div class="pk-card p-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-0">Proposal Form &amp; Document Upload</h5>
+            <div class="small text-muted" id="selectedSummaryTxt"></div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-outline-pk" onclick="autoFillAllFields()">
+              <i class="bi bi-person-lines-fill me-1"></i>Autofill from Profile
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="saveDraftProgress()">
+              <i class="bi bi-bookmark me-1"></i>Save Progress
+            </button>
+            <button type="button" class="btn btn-sm btn-light border" onclick="showStep(1)">
+              <i class="bi bi-arrow-left me-1"></i>Back
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabs for Common vs Type-Specific -->
+        <ul class="nav nav-tabs mb-3" id="formSectionTabs" role="tablist">
+          <li class="nav-item"><button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tabCommon" type="button">Common Details</button></li>
+          <li class="nav-item d-none" id="tabBtnLife"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabLife" type="button">Life Insurance Details</button></li>
+          <li class="nav-item d-none" id="tabBtnVehicle"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabVehicle" type="button">Vehicle Insurance Details</button></li>
+          <li class="nav-item d-none" id="tabBtnHealth"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabHealth" type="button">Health Insurance Details</button></li>
+        </ul>
+
+        <form id="fullApplicationForm" novalidate onsubmit="goToStep3(event)">
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="tabCommon"></div>
+            <div class="tab-pane fade" id="tabLife"></div>
+            <div class="tab-pane fade" id="tabVehicle"></div>
+            <div class="tab-pane fade" id="tabHealth"></div>
+          </div>
+
+          <div class="d-flex justify-content-between mt-3">
+            <button type="button" class="btn btn-outline-secondary" onclick="saveDraftProgress()">Save Draft &amp; Resume Later</button>
+            <button type="submit" class="btn btn-pk btn-lg fw-semibold">
+              Review Payable Amount <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Step 3: Payable Amount & Payment -->
+      <div id="step3Pane" class="d-none">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="pk-card p-4">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="fw-bold mb-0">Final Payable Amount Summary</h5>
+                <div class="d-flex align-items-center gap-2">
+                  <label class="small text-muted fw-semibold mb-0" for="step3Freq">Payment Cycle:</label>
+                  <select class="form-select form-select-sm" style="width:auto;" id="step3Freq" onchange="onStep3FreqChange(this.value)">
+                    <option value="Annual">Annual (12 Months)</option>
+                    <option value="Half-Yearly">Half-Yearly (6 Months)</option>
+                    <option value="Quarterly">Quarterly (3 Months)</option>
+                    <option value="Monthly">Monthly (Per Month)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="payableItemsList"></div>
+              <hr>
+              <div class="d-flex justify-content-between mb-2 text-muted small"><span>Total Annual Base Premium</span><span id="sumAnnualBase"></span></div>
+              <div class="d-flex justify-content-between mb-2"><span>Payable Premium (<span id="sumFreqLabel">Annual</span>)</span><strong id="sumBase"></strong></div>
+              <div class="d-flex justify-content-between mb-2"><span>GST (<span id="sumGstPct">18</span>%)</span><strong id="sumGst"></strong></div>
+              <div class="d-flex justify-content-between fs-4 fw-bold text-teal pt-2 border-top">
+                <span>Total Payable Now</span><span id="sumTotal"></span>
+              </div>
+
+              <div id="payFailAlert" class="alert alert-danger mt-3 d-none">
+                <strong><i class="bi bi-x-circle-fill me-1"></i>Payment Failed!</strong> Your bank/payment gateway declined this attempt. Your application details are preserved — please retry payment below without refilling the form.
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="pk-card p-4">
+              <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock-fill text-success me-2"></i>Online Payment Checkout</h5>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Payment Mode</label>
+                <select class="form-select" id="payMethod">
+                  <option value="UPI">UPI (Google Pay / PhonePe / BHIM)</option>
+                  <option value="Card">Credit / Debit Card</option>
+                  <option value="NetBanking">NetBanking (HDFC / ICICI / SBI)</option>
+                </select>
+              </div>
+              <p class="small text-muted mb-4">Card and bank details are processed securely via our PCI-DSS payment partner and are never stored by PolicyKart.</p>
+              <button type="button" class="btn btn-pk btn-lg w-100 fw-semibold mb-2" onclick="openGatewayModal()">
+                <i class="bi bi-lock-fill me-1"></i>Make Payment (<span id="payCtaAmt"></span>)
+              </button>
+              <button type="button" class="btn btn-sm btn-light border w-100 mt-2" onclick="showStep(2)">
+                <i class="bi bi-arrow-left me-1"></i>Back to Proposal Form
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Success, Receipt, Credentials -->
+      <div id="step4Pane" class="d-none">
+        <div class="pk-card p-4 p-md-5 text-center mb-4">
+          <i class="bi bi-check-circle-fill text-success display-3"></i>
+          <h3 class="fw-bold mt-2">Payment Successful &amp; Application Submitted!</h3>
+          <p class="text-muted">Your application has been sent to your advisor for verification. Once approved, your policy number and certificate will be issued.</p>
+          <div class="row g-3 justify-content-center my-3 text-start">
+            <div class="col-md-5">
+              <div class="border rounded-3 p-3 bg-light h-100">
+                <div class="small text-muted">Application &amp; Payment Receipt</div>
+                <div class="mt-2 small" id="confirmReceiptInfo"></div>
+              </div>
+            </div>
+            <div class="col-md-5">
+              <div class="border rounded-3 p-3 bg-success-subtle h-100">
+                <div class="small fw-bold text-success-emphasis"><i class="bi bi-chat-dots-fill me-1"></i>SMS / Email Account Notification</div>
+                <div class="mt-2 small" id="confirmCredInfo"></div>
+              </div>
+            </div>
+          </div>
+          <div class="d-flex justify-content-center gap-2 flex-wrap mt-3">
+            <button type="button" class="btn btn-outline-pk" onclick="viewLinkReceipt()"><i class="bi bi-receipt me-1"></i>View Payment Receipt</button>
+            <a href="index.html" class="btn btn-pk fw-semibold"><i class="bi bi-box-arrow-in-right me-1"></i>Sign In to Customer Portal</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Policy Full Detail Modal -->
+  <div class="modal fade" id="polDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="pdTitle"></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="pdBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side-by-Side Policy Comparison Modal -->
+  <div class="modal fade" id="compareAllModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-layout-split text-teal me-2"></i>Compare Recommended Policies Side-by-Side</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="compareAllBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-pk" data-bs-dismiss="modal" onclick="goToStep2()">Proceed with Selected Policies</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Gateway Authorization Modal -->
+  <div class="modal fade" id="gwModal" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-dark text-white">
+          <h6 class="modal-title fw-bold"><i class="bi bi-shield-check text-success me-2"></i>PolicyKart Secure Checkout</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded border mb-3">
+            <span class="small text-muted">Payable Amount (<span id="gwMethodTxt"></span>)</span>
+            <strong class="fs-5 text-teal" id="gwAmtTxt"></strong>
+          </div>
+          <p class="small text-muted mb-3">Authorize this transaction to submit your insurance proposal immediately to your advisor.</p>
+          <button type="button" class="btn btn-pk btn-lg w-100 fw-semibold mb-2" onclick="confirmGateway(true)">
+            <i class="bi bi-check2-circle me-1"></i>Authorize &amp; Pay Now
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm w-100" onclick="confirmGateway(false)">
+            Decline / Cancel Transaction
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/seed.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/application-fields.js"></script>
+  <script>
+    var db = PK.store.loadDB();
+    var params = new URLSearchParams(window.location.search);
+    var currentToken = params.get("token");
+    var activeLink = null;
+    var activeCustomer = null;
+    var activeAgent = null;
+    var selectedPolicyIds = [];
+    var currentFormData = { common: {}, life: {}, vehicle: {}, health: {} };
+    var lastCreatedAppId = null;
+    var lastCreatedPayId = null;
+    var gwModal = new bootstrap.Modal(document.getElementById("gwModal"));
+
+    function initPage() {
+      if (!currentToken && db.links.length > 0) {
+        currentToken = db.links[0].token;
+      }
+
+      activeLink = db.links.find(function (l) { return l.token === currentToken; });
+      if (!activeLink) {
+        showBlocked("Invalid Policy Link", "This personalized policy link token is invalid or no longer exists.");
+        return;
+      }
+      if (activeLink.status === "Revoked") {
+        showBlocked("Link Revoked", "This offer link was revoked by your advisor. Please contact your advisor for a fresh recommendation link.");
+        return;
+      }
+      if (activeLink.status === "Expired" || activeLink.expiresAt < PK.store.todayStr()) {
+        activeLink.status = "Expired";
+        PK.store.saveDB(db);
+        showBlocked("Link Expired", "This policy link expired on " + activeLink.expiresAt + ". Please request your advisor to extend or regenerate the offer.");
+        return;
+      }
+
+      activeCustomer = PK.store.getCustomer(db, activeLink.customerId);
+      activeAgent = PK.store.getAgent(db, activeLink.agentId);
+
+      if (!activeLink.opened) {
+        activeLink.opened = true;
+        activeLink.openedAt = PK.store.nowStr();
+        if (activeCustomer && activeCustomer.agentStatuses && activeCustomer.agentStatuses[activeAgent.id] === "Link Sent") {
+          activeCustomer.agentStatuses[activeAgent.id] = "Opened";
+        }
+        PK.store.addLog(db, activeCustomer ? activeCustomer.name : "Customer", "Opened policy link " + activeLink.token);
+        PK.store.saveDB(db);
+      }
+
+      document.getElementById("journeyView").classList.remove("d-none");
+      document.getElementById("custHeading").textContent = activeCustomer.name + " (" + activeCustomer.mobile + ")";
+      document.getElementById("agentMessage").textContent = activeLink.message;
+      document.getElementById("agentBadge").textContent = activeAgent.name + " — " + activeAgent.agencyName;
+      document.getElementById("tokenBadge").textContent = activeLink.token;
+      document.getElementById("expiryBadge").textContent = activeLink.expiresAt;
+
+      var draftApp = db.applications.find(function (a) {
+        return a.customerId === activeCustomer.id && a.agentId === activeAgent.id && a.status === "Draft";
+      });
+      if (draftApp) {
+        selectedPolicyIds = draftApp.policyIds.slice();
+        currentFormData = JSON.parse(JSON.stringify(draftApp.formData || currentFormData));
+        lastCreatedAppId = draftApp.id;
+        PK.ui.toast("Resumed saved proposal draft (" + draftApp.id + ").", "info");
+      } else {
+        selectedPolicyIds = activeLink.policyIds.slice(0, 1);
+      }
+
+      renderCompareCards();
+    }
+
+    function showBlocked(title, desc) {
+      document.getElementById("blockedView").classList.remove("d-none");
+      document.getElementById("blockedTitle").textContent = title;
+      document.getElementById("blockedDesc").textContent = desc;
+    }
+
+    function getRecommendedPolicies() {
+      return activeLink.policyIds
+        .map(function (id) { return PK.store.getPolicy(db, id); })
+        .filter(function (p) { return p && PK.store.checkEligibility(activeCustomer, p, db).eligible; });
+    }
+
+    function renderCompareCards() {
+      var grid = document.getElementById("policyCompareGrid");
+      var policies = getRecommendedPolicies();
+      grid.innerHTML = policies.length ? policies.map(function (p) {
+        var comp = PK.store.getCompany(db, p.companyId);
+        var isSel = selectedPolicyIds.indexOf(p.id) !== -1;
+        var monthly = PK.store.getInstallmentPremium(p.premium, "Monthly");
+        return (
+          '<div class="col-md-6 col-lg-4">' +
+          '  <div class="pk-policy-card p-4 bg-white h-100 d-flex flex-column justify-content-between ' + (isSel ? "selected" : "") + '">' +
+          '    <div>' +
+          '      <div class="d-flex justify-content-between align-items-start mb-2">' +
+          '        <span class="badge bg-success-subtle text-success">' + p.category + '</span>' +
+          '        <div class="form-check">' +
+          '          <input class="form-check-input" type="checkbox" id="sel_' + p.id + '" ' + (isSel ? "checked" : "") + ' onchange="togglePolicySelect(\'' + p.id + '\')">' +
+          '          <label class="form-check-label small fw-semibold" for="sel_' + p.id + '">Select</label>' +
+          '        </div>' +
+          '      </div>' +
+          '      <h5 class="fw-bold mb-1">' + p.planName + '</h5>' +
+          '      <div class="small text-muted mb-3">' + (comp ? comp.name : "") + '</div>' +
+          '      <div class="row g-2 bg-light rounded p-2 mb-3 small">' +
+          '        <div class="col-6"><div class="text-muted">Sum Insured</div><div class="fw-bold">' + PK.ui.formatINR(p.sumInsured) + '</div></div>' +
+          '        <div class="col-6"><div class="text-muted">Premium</div><div class="fw-bold text-teal">' + PK.ui.formatINR(p.premium) + '/yr</div><div class="text-muted" style="font-size:0.72rem;">' + PK.ui.formatINR(monthly) + '/mo</div></div>' +
+          '        <div class="col-6"><div class="text-muted">Term</div><div class="fw-semibold">' + p.term + '</div></div>' +
+          '        <div class="col-6"><div class="text-muted">Brochure</div><div class="text-truncate">' + p.brochure + '</div></div>' +
+          '      </div>' +
+          '      <p class="small text-secondary mb-3">' + p.benefits + '</p>' +
+          '    </div>' +
+          '    <button type="button" class="btn btn-sm btn-outline-pk w-100" onclick="openPolicyDetail(\'' + p.id + '\')"><i class="bi bi-info-circle me-1"></i>View Full Details</button>' +
+          '  </div>' +
+          '</div>'
+        );
+      }).join("") : '<div class="col-12"><div class="alert alert-warning">No eligible policies match this customer profile.</div></div>';
+    }
+
+    function openCompareAllModal() {
+      var policies = getRecommendedPolicies();
+      if (!policies.length) { PK.ui.toast("No policies to compare.", "warning"); return; }
+      var ths = policies.map(function (p) {
+        var comp = PK.store.getCompany(db, p.companyId);
+        return '<th style="min-width:210px;"><div class="fw-bold">' + p.planName + '</div><div class="small text-muted fw-normal">' + (comp ? comp.name : "") + '</div></th>';
+      }).join("");
+      var row = function (label, fn) {
+        return '<tr><td class="fw-semibold bg-light text-nowrap">' + label + '</td>' + policies.map(function (p) { return '<td class="small">' + fn(p) + '</td>'; }).join("") + '</tr>';
+      };
+      var html =
+        '<div class="table-responsive"><table class="table table-bordered align-middle mb-0">' +
+        '<thead><tr><th class="bg-light" style="min-width:150px;">Feature</th>' + ths + '</tr></thead><tbody>' +
+        row("Category", function (p) { return '<span class="badge bg-success-subtle text-success">' + p.category + '</span>'; }) +
+        row("Sum Insured", function (p) { return '<strong>' + PK.ui.formatINR(p.sumInsured) + '</strong>'; }) +
+        row("Annual Premium", function (p) { return '<strong class="text-teal">' + PK.ui.formatINR(p.premium) + '</strong>'; }) +
+        row("Monthly Equivalent", function (p) { return PK.ui.formatINR(PK.store.getInstallmentPremium(p.premium, "Monthly")) + ' / month'; }) +
+        row("Policy Term", function (p) { return p.term; }) +
+        row("Eligibility", function (p) { var e = p.eligibility || {}; return 'Age ' + (e.minAge || 18) + '–' + (e.maxAge || 65) + ', Min Income ' + PK.ui.formatINR(e.minIncome || 0); }) +
+        row("Benefits", function (p) { return p.benefits; }) +
+        row("Exclusions", function (p) { return p.exclusions; }) +
+        row("Terms", function (p) { return p.terms; }) +
+        row("Select", function (p) {
+          var isSel = selectedPolicyIds.indexOf(p.id) !== -1;
+          return '<div class="form-check"><input class="form-check-input" type="checkbox" ' + (isSel ? "checked" : "") + ' onchange="togglePolicySelect(\'' + p.id + '\')"> <label class="small fw-semibold">Include</label></div>';
+        }) +
+        '</tbody></table></div>';
+      document.getElementById("compareAllBody").innerHTML = html;
+      new bootstrap.Modal(document.getElementById("compareAllModal")).show();
+    }
+
+    function togglePolicySelect(pid) {
+      var idx = selectedPolicyIds.indexOf(pid);
+      if (idx === -1) selectedPolicyIds.push(pid);
+      else selectedPolicyIds.splice(idx, 1);
+      renderCompareCards();
+    }
+
+    function openPolicyDetail(pid) {
+      var p = PK.store.getPolicy(db, pid);
+      var comp = PK.store.getCompany(db, p.companyId);
+      document.getElementById("pdTitle").textContent = p.planName + " — " + (comp ? comp.name : "");
+      document.getElementById("pdBody").innerHTML =
+        '<div class="row g-3 mb-3">' +
+        '  <div class="col-md-3"><div class="small text-muted">Category</div><div class="fw-bold">' + p.category + '</div></div>' +
+        '  <div class="col-md-3"><div class="small text-muted">Coverage</div><div class="fw-bold">' + PK.ui.formatINR(p.sumInsured) + '</div></div>' +
+        '  <div class="col-md-3"><div class="small text-muted">Premium</div><div class="fw-bold text-teal">' + PK.ui.formatINR(p.premium) + '</div></div>' +
+        '  <div class="col-md-3"><div class="small text-muted">Policy Term</div><div class="fw-bold">' + p.term + '</div></div>' +
+        '</div>' +
+        '<h6 class="fw-bold">Benefits</h6><p class="small">' + p.benefits + '</p>' +
+        '<h6 class="fw-bold">Exclusions</h6><p class="small">' + p.exclusions + '</p>' +
+        '<h6 class="fw-bold">Terms &amp; Conditions</h6><p class="small">' + p.terms + '</p>';
+      new bootstrap.Modal(document.getElementById("polDetailModal")).show();
+    }
+
+    function showStep(n) {
+      [1, 2, 3, 4].forEach(function (i) {
+        document.getElementById("step" + i + "Pane").classList.toggle("d-none", i !== n);
+        var stp = document.getElementById("stp" + i);
+        stp.classList.remove("active", "done");
+        if (i < n) stp.classList.add("done");
+        else if (i === n) stp.classList.add("active");
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function getSelectedPolicies() {
+      return selectedPolicyIds.map(function (id) { return PK.store.getPolicy(db, id); }).filter(Boolean);
+    }
+
+    function getSelectedCategories() {
+      var cats = [];
+      getSelectedPolicies().forEach(function (p) {
+        if (cats.indexOf(p.category) === -1) cats.push(p.category);
+      });
+      return cats;
+    }
+
+    function goToStep2() {
+      var sel = getSelectedPolicies();
+      if (sel.length === 0) {
+        PK.ui.toast("Please select at least one policy to continue.", "warning");
+        return;
+      }
+      renderApplicationFields();
+      showStep(2);
+    }
+
+    function renderApplicationFields() {
+      var sel = getSelectedPolicies();
+      var cats = getSelectedCategories();
+      document.getElementById("selectedSummaryTxt").textContent =
+        "Selected (" + sel.length + "): " + sel.map(function (p) { return p.planName; }).join(", ");
+
+      if (!currentFormData.common.firstName && activeCustomer) {
+        var parts = activeCustomer.name.split(" ");
+        currentFormData.common.firstName = parts[0] || "";
+        currentFormData.common.lastName = parts.slice(1).join(" ") || "";
+        currentFormData.common.mobile = activeCustomer.mobile || "";
+        currentFormData.common.email = activeCustomer.email || "";
+        currentFormData.common.dob = activeCustomer.dob || "";
+        currentFormData.common.age = String(activeCustomer.age || "");
+        currentFormData.common.gender = activeCustomer.gender || "Male";
+        currentFormData.common.city = activeCustomer.city || "";
+        currentFormData.common.annualIncome = String(activeCustomer.annualIncome || "");
+      }
+      currentFormData.common.planName = sel.map(function (p) { return p.planName; }).join(", ");
+      currentFormData.common.sumInsured = String(sel.reduce(function (s, p) { return s + Number(p.sumInsured || 0); }, 0));
+      currentFormData.common.policyTerm = sel.map(function (p) { return p.term; }).join(", ");
+
+      PK.fields.renderSectionsForm(document.getElementById("tabCommon"), "common", PK.fields.SCHEMA.common, currentFormData.common, false);
+
+      ["Life", "Vehicle", "Health"].forEach(function (cat) {
+        var key = cat.toLowerCase();
+        var btn = document.getElementById("tabBtn" + cat);
+        var pane = document.getElementById("tab" + cat);
+        if (cats.indexOf(cat) !== -1) {
+          btn.classList.remove("d-none");
+          PK.fields.renderSectionsForm(pane, key, PK.fields.SCHEMA[key], currentFormData[key], false);
+        } else {
+          btn.classList.add("d-none");
+          pane.innerHTML = "";
+        }
+      });
+
+      bindFieldListeners();
+    }
+
+    function bindFieldListeners() {
+      document.querySelectorAll(".pk-app-field").forEach(function (el) {
+        el.addEventListener("change", function () {
+          var scope = el.getAttribute("data-scope");
+          var field = el.getAttribute("data-field");
+          currentFormData[scope] = currentFormData[scope] || {};
+          currentFormData[scope][field] = el.type === "checkbox" ? el.checked : el.value;
+
+          if (field === "heightCm" || field === "weightKg") {
+            var h = Number(currentFormData[scope].heightCm || 0) / 100;
+            var w = Number(currentFormData[scope].weightKg || 0);
+            if (h > 0 && w > 0) {
+              var bmi = (w / (h * h)).toFixed(1);
+              currentFormData[scope].bmi = bmi;
+              var bmiEl = document.getElementById("fld_" + scope + "_bmi");
+              if (bmiEl) bmiEl.value = bmi;
+            }
+          }
+        });
+      });
+
+      document.querySelectorAll(".pk-app-file").forEach(function (el) {
+        el.addEventListener("change", function () {
+          if (el.files && el.files[0]) {
+            var scope = el.getAttribute("data-scope");
+            var field = el.getAttribute("data-field");
+            currentFormData[scope][field] = el.files[0].name;
+            var lbl = document.getElementById(el.id + "_name");
+            if (lbl) lbl.textContent = "Attached: " + el.files[0].name;
+          }
+        });
+      });
+    }
+
+    function collectFieldsFromDOM() {
+      document.querySelectorAll(".pk-app-field").forEach(function (el) {
+        var scope = el.getAttribute("data-scope");
+        var field = el.getAttribute("data-field");
+        currentFormData[scope] = currentFormData[scope] || {};
+        currentFormData[scope][field] = el.type === "checkbox" ? el.checked : el.value;
+      });
+    }
+
+    function sanitizeFormDataForSelectedCategories() {
+      var cats = getSelectedCategories().map(function (c) { return c.toLowerCase(); });
+      ["life", "vehicle", "health"].forEach(function (k) {
+        if (cats.indexOf(k) === -1) delete currentFormData[k];
+        else if (!currentFormData[k]) currentFormData[k] = {};
+      });
+    }
+
+    function autoFillAllFields() {
+      var sel = getSelectedPolicies();
+      var fullDemo = PK.fields.demoDataFor(activeCustomer, sel);
+      var cats = getSelectedCategories().map(function (c) { return c.toLowerCase(); });
+      currentFormData = { common: fullDemo.common };
+      cats.forEach(function (k) { currentFormData[k] = fullDemo[k] || {}; });
+      renderApplicationFields();
+      PK.ui.toast("Proposal fields populated for selected policy type(s).", "info");
+    }
+
+    function collectUploadedDocsList() {
+      var docs = [];
+      var scopes = ["common"].concat(getSelectedCategories().map(function (c) { return c.toLowerCase(); }));
+      scopes.forEach(function (sc) {
+        var obj = currentFormData[sc] || {};
+        Object.keys(obj).forEach(function (k) {
+          if (k.endsWith("File") && obj[k] && obj[k] !== "N/A") {
+            docs.push(obj[k]);
+          }
+        });
+      });
+      return docs;
+    }
+
+    function saveDraftProgress() {
+      collectFieldsFromDOM();
+      sanitizeFormDataForSelectedCategories();
+      var sel = getSelectedPolicies();
+      var freq = (currentFormData.common && currentFormData.common.paymentFrequency) || "Annual";
+      var payInfo = PK.store.calculatePayable(db, sel, freq);
+      var appId = lastCreatedAppId || PK.store.nextId(db, "appCounter", "APP");
+      var existing = db.applications.find(function (a) { return a.id === appId; });
+      var obj = {
+        id: appId,
+        customerId: activeCustomer.id,
+        agentId: activeAgent.id,
+        policyIds: selectedPolicyIds.slice(),
+        primaryCategory: sel[0].category,
+        status: "Draft",
+        policyNumber: "",
+        validFrom: "",
+        validTill: "",
+        premiumTotal: payInfo.basePremium,
+        annualPremium: payInfo.annualPremium,
+        paymentFrequency: payInfo.frequency,
+        gstAmount: payInfo.gstAmount,
+        payableAmount: payInfo.total,
+        paymentStatus: "Unpaid",
+        paymentId: null,
+        submittedAt: PK.store.nowStr(),
+        updatedAt: PK.store.nowStr(),
+        rejectReason: "",
+        queries: [],
+        timeline: [{ time: PK.store.nowStr(), actor: activeCustomer.name, event: "Application saved as Draft" }],
+        documents: collectUploadedDocsList(),
+        formData: JSON.parse(JSON.stringify(currentFormData))
+      };
+      if (existing) Object.assign(existing, obj);
+      else db.applications.unshift(obj);
+      lastCreatedAppId = appId;
+      PK.store.saveDB(db);
+      PK.ui.toast("Proposal draft saved (" + appId + ").", "success");
+    }
+
+    function goToStep3(e) {
+      e.preventDefault();
+      // Validate required fields across all visible/hidden tabs and auto-switch tab if missing
+      var formEl = document.getElementById("fullApplicationForm");
+      var requiredEls = Array.from(formEl.querySelectorAll("[required]"));
+      for (var i = 0; i < requiredEls.length; i++) {
+        var el = requiredEls[i];
+        var invalid = el.type === "checkbox" ? !el.checked : !String(el.value || "").trim();
+        if (invalid) {
+          var pane = el.closest(".tab-pane");
+          if (pane && !pane.classList.contains("active")) {
+            var tabBtn = document.querySelector('#formSectionTabs button[data-bs-target="#' + pane.id + '"]');
+            if (tabBtn) new bootstrap.Tab(tabBtn).show();
+          }
+          setTimeout(function () { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150);
+          var lbl = formEl.querySelector('label[for="' + el.id + '"]');
+          var lblTxt = lbl ? lbl.textContent.replace("*", "").trim() : el.getAttribute("data-field");
+          PK.ui.toast("Please complete required field: " + lblTxt, "warning");
+          return;
+        }
+      }
+      collectFieldsFromDOM();
+      sanitizeFormDataForSelectedCategories();
+      var freq = (currentFormData.common && currentFormData.common.paymentFrequency) || "Annual";
+      document.getElementById("step3Freq").value = freq;
+      renderStep3Summary(freq);
+      document.getElementById("payFailAlert").classList.add("d-none");
+      showStep(3);
+    }
+
+    function onStep3FreqChange(freq) {
+      currentFormData.common = currentFormData.common || {};
+      currentFormData.common.paymentFrequency = freq;
+      var freqEl = document.getElementById("fld_common_paymentFrequency");
+      if (freqEl) freqEl.value = freq;
+      renderStep3Summary(freq);
+    }
+
+    function renderStep3Summary(freq) {
+      var sel = getSelectedPolicies();
+      var payInfo = PK.store.calculatePayable(db, sel, freq);
+      document.getElementById("payableItemsList").innerHTML = sel.map(function (p) {
+        var inst = PK.store.getInstallmentPremium(p.premium, freq);
+        return '<div class="d-flex justify-content-between py-2 border-bottom"><div><div class="fw-semibold">' + p.planName + '</div><div class="small text-muted">' + p.category + ' &bull; Cover: ' + PK.ui.formatINR(p.sumInsured) + ' &bull; Annual: ' + PK.ui.formatINR(p.premium) + '</div></div><div class="text-end"><div class="fw-semibold text-teal">' + PK.ui.formatINR(inst) + '</div><div class="small text-muted">' + freq + '</div></div></div>';
+      }).join("");
+      document.getElementById("sumAnnualBase").textContent = PK.ui.formatINR(payInfo.annualPremium) + " / yr";
+      document.getElementById("sumFreqLabel").textContent = payInfo.frequency;
+      document.getElementById("sumBase").textContent = PK.ui.formatINR(payInfo.basePremium);
+      document.getElementById("sumGstPct").textContent = payInfo.gstPercent;
+      document.getElementById("sumGst").textContent = PK.ui.formatINR(payInfo.gstAmount);
+      document.getElementById("sumTotal").textContent = PK.ui.formatINR(payInfo.total);
+      document.getElementById("payCtaAmt").textContent = PK.ui.formatINR(payInfo.total);
+    }
+
+    function openGatewayModal() {
+      var sel = getSelectedPolicies();
+      var freq = document.getElementById("step3Freq").value || "Annual";
+      var payInfo = PK.store.calculatePayable(db, sel, freq);
+      document.getElementById("gwMethodTxt").textContent = document.getElementById("payMethod").value + " • " + freq;
+      document.getElementById("gwAmtTxt").textContent = PK.ui.formatINR(payInfo.total);
+      gwModal.show();
+    }
+
+    function confirmGateway(isSuccess) {
+      gwModal.hide();
+      processPayment(isSuccess);
+    }
+
+    function processPayment(isSuccess) {
+      var sel = getSelectedPolicies();
+      var freq = document.getElementById("step3Freq").value || "Annual";
+      var payInfo = PK.store.calculatePayable(db, sel, freq);
+      var method = document.getElementById("payMethod").value;
+      var payId = PK.store.nextId(db, "paymentCounter", "PAY");
+
+      if (!isSuccess) {
+        db.payments.unshift({
+          id: payId,
+          type: "Policy Premium",
+          applicationId: lastCreatedAppId || null,
+          customerId: activeCustomer.id,
+          agentId: activeAgent.id,
+          amount: payInfo.total,
+          baseAmount: payInfo.basePremium,
+          taxAmount: payInfo.gstAmount,
+          method: method,
+          gatewayTxnId: "RZP-FAIL-" + Date.now().toString().slice(-5),
+          receiptNo: "FAIL-2026-" + payId.split("-")[1],
+          status: "Failed",
+          date: PK.store.todayStr()
+        });
+        PK.store.addLog(db, activeCustomer.name, "Payment attempt " + payId + " declined. Application not moved to Pending.");
+        PK.store.saveDB(db);
+        document.getElementById("payFailAlert").classList.remove("d-none");
+        PK.ui.toast("Payment declined. You can retry without refilling.", "danger");
+        return;
+      }
+
+      var appId = lastCreatedAppId || PK.store.nextId(db, "appCounter", "APP");
+      var existing = db.applications.find(function (a) { return a.id === appId; });
+      var appObj = {
+        id: appId,
+        customerId: activeCustomer.id,
+        agentId: activeAgent.id,
+        policyIds: selectedPolicyIds.slice(),
+        primaryCategory: sel[0].category,
+        status: "Pending",
+        policyNumber: "",
+        validFrom: "",
+        validTill: "",
+        premiumTotal: payInfo.basePremium,
+        annualPremium: payInfo.annualPremium,
+        paymentFrequency: payInfo.frequency,
+        gstAmount: payInfo.gstAmount,
+        payableAmount: payInfo.total,
+        paymentStatus: "Success",
+        paymentId: payId,
+        submittedAt: PK.store.nowStr(),
+        updatedAt: PK.store.nowStr(),
+        rejectReason: "",
+        queries: [],
+        timeline: [{ time: PK.store.nowStr(), actor: activeCustomer.name, event: "Application submitted & payment " + PK.ui.formatINR(payInfo.total) + " succeeded (" + payId + ")" }],
+        documents: collectUploadedDocsList(),
+        formData: JSON.parse(JSON.stringify(currentFormData))
+      };
+      if (existing) Object.assign(existing, appObj);
+      else db.applications.unshift(appObj);
+
+      db.payments.unshift({
+        id: payId,
+        type: "Policy Premium",
+        applicationId: appId,
+        customerId: activeCustomer.id,
+        agentId: activeAgent.id,
+        amount: payInfo.total,
+        baseAmount: payInfo.basePremium,
+        taxAmount: payInfo.gstAmount,
+        method: method,
+        gatewayTxnId: "RZP-TXN-" + Date.now().toString().slice(-6),
+        receiptNo: "RCPT-2026-" + payId.split("-")[1],
+        status: "Success",
+        date: PK.store.todayStr()
+      });
+
+      if (activeCustomer.agentStatuses) {
+        activeCustomer.agentStatuses[activeAgent.id] = "Applied";
+      }
+
+      var isNewAccount = !activeCustomer.password;
+      var generatedPwd = "";
+      if (isNewAccount) {
+        generatedPwd = "PK@" + Math.floor(1000 + Math.random() * 9000);
+        activeCustomer.password = generatedPwd;
+        activeCustomer.mustChangePassword = true;
+      }
+
+      PK.store.addLog(db, activeCustomer.name, "Submitted application " + appId + " (" + PK.ui.formatINR(payInfo.total) + " / " + freq + ") for Agent " + activeAgent.name);
+      PK.store.saveDB(db);
+
+      window.location.href = "create-password.html?customerId=" + encodeURIComponent(activeCustomer.id) + "&appId=" + encodeURIComponent(appId) + "&payId=" + encodeURIComponent(payId);
+    }
+
+    function viewLinkReceipt() {
+      var p = db.payments.find(function (x) { return x.id === lastCreatedPayId; });
+      if (!p) return;
+      PK.ui.openDocumentModal("Payment Receipt — " + p.receiptNo,
+        '<div class="border p-4 rounded">' +
+        '  <div class="d-flex justify-content-between mb-3"><div><h4 class="fw-bold text-teal mb-0">PolicyKart</h4><small class="text-muted">Official Payment Receipt</small></div><div class="text-end"><strong>' + p.receiptNo + '</strong><br><small>' + p.date + '</small></div></div><hr>' +
+        '  <p><strong>Customer:</strong> ' + activeCustomer.name + ' (' + activeCustomer.id + ')</p>' +
+        '  <p><strong>Application ID:</strong> ' + p.applicationId + '</p>' +
+        '  <p><strong>Gateway Transaction ID:</strong> ' + p.gatewayTxnId + '</p>' +
+        '  <p><strong>Payment Method:</strong> ' + p.method + '</p>' +
+        '  <table class="table table-sm mt-3"><tr><td>Base Premium</td><td class="text-end">' + PK.ui.formatINR(p.baseAmount) + '</td></tr><tr><td>GST</td><td class="text-end">' + PK.ui.formatINR(p.taxAmount) + '</td></tr><tr class="table-success fw-bold"><td>Total Paid</td><td class="text-end">' + PK.ui.formatINR(p.amount) + '</td></tr></table>' +
+        '</div>'
+      );
+    }
+
+    initPage();
+  </script>
+</body>
+</html>

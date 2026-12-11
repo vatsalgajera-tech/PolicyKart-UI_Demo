@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Admin Companies</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div class="d-flex gap-2">
+            <input type="search" class="form-control form-control-sm" id="compSearch" placeholder="Search company..." oninput="renderCompanies()">
+            <select class="form-select form-select-sm" id="typeFilter" onchange="renderCompanies()">
+              <option value="All">All Types</option>
+              <option value="Life">Life</option>
+              <option value="Vehicle">Vehicle</option>
+              <option value="Health">Health</option>
+            </select>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="exportCompCSV()"><i class="bi bi-download me-1"></i>Export</button>
+            <button class="btn btn-sm btn-pk" onclick="openCompForm()"><i class="bi bi-plus-lg me-1"></i>Add Company</button>
+          </div>
+        </div>
+
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>Company</th><th>Insurance Types</th><th>Contact</th><th>Policies</th><th>Approved Agents</th><th>Status</th><th class="text-end">Actions</th></tr>
+              </thead>
+              <tbody id="compBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add/Edit Company Modal -->
+  <div class="modal fade" id="compModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form onsubmit="saveCompany(event)">
+          <div class="modal-header"><h5 class="modal-title fw-bold" id="cmTitle">Add Company</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <input type="hidden" id="cmId">
+            <div class="mb-3"><label class="form-label fw-medium">Company Name *</label><input type="text" class="form-control" id="cmName" required></div>
+            <div class="row g-2 mb-3">
+              <div class="col-6"><label class="form-label fw-medium">Logo / Short Code *</label><input type="text" class="form-control" id="cmCode" placeholder="e.g. TATA" required></div>
+              <div class="col-6"><label class="form-label fw-medium">Headquarters City</label><input type="text" class="form-control" id="cmCity" value="Mumbai"></div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-medium">Insurance Types *</label>
+              <div class="d-flex gap-3">
+                <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Life" id="ctLife"><label class="form-check-label" for="ctLife">Life</label></div>
+                <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Vehicle" id="ctVeh"><label class="form-check-label" for="ctVeh">Vehicle</label></div>
+                <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Health" id="ctHlt"><label class="form-check-label" for="ctHlt">Health</label></div>
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label fw-medium">Contact Email</label><input type="email" class="form-control" id="cmEmail"></div>
+              <div class="col-6"><label class="form-label fw-medium">Contact Phone</label><input type="text" class="form-control" id="cmPhone"></div>
+            </div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-pk">Save Company</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Company Modal -->
+  <div class="modal fade" id="compViewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="cvTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="cvBody"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("admin", "companies", "Insurance Companies");
+    var compModal = new bootstrap.Modal(document.getElementById("compModal"));
+    var viewModal = new bootstrap.Modal(document.getElementById("compViewModal"));
+
+    function renderCompanies() {
+      var db = PK.store.loadDB();
+      var q = document.getElementById("compSearch").value.trim().toLowerCase();
+      var tf = document.getElementById("typeFilter").value;
+      var list = db.companies.filter(function (c) {
+        if (q && c.name.toLowerCase().indexOf(q) === -1) return false;
+        if (tf !== "All" && c.types.indexOf(tf) === -1) return false;
+        return true;
+      });
+      document.getElementById("compBody").innerHTML = list.map(function (c) {
+        var polCount = db.policies.filter(function (p) { return p.companyId === c.id; }).length;
+        var agCount = db.agents.filter(function (a) { return a.companies.some(function (ac) { return ac.companyId === c.id && ac.status === "Approved"; }); }).length;
+        return (
+          '<tr>' +
+          '  <td><span class="badge bg-teal-subtle text-dark border me-2">' + c.shortCode + '</span><strong>' + c.name + '</strong></td>' +
+          '  <td>' + c.types.map(function (t) { return '<span class="badge bg-light text-dark border me-1">' + t + '</span>'; }).join("") + '</td>' +
+          '  <td class="small">' + (c.contactEmail || "—") + '<br><span class="text-muted">' + (c.contactPhone || "") + '</span></td>' +
+          '  <td>' + polCount + '</td>' +
+          '  <td>' + agCount + '</td>' +
+          '  <td>' + PK.ui.statusBadge(c.status) + '</td>' +
+          '  <td class="text-end">' +
+          '    <button class="btn btn-sm btn-outline-secondary me-1" onclick="viewCompany(\'' + c.id + '\')">View</button>' +
+          '    <button class="btn btn-sm btn-outline-primary me-1" onclick="openCompForm(\'' + c.id + '\')">Edit</button>' +
+          '    <button class="btn btn-sm btn-outline-' + (c.status === "Active" ? "warning" : "success") + '" onclick="toggleCompStatus(\'' + c.id + '\')">' + (c.status === "Active" ? "Deactivate" : "Activate") + '</button>' +
+          '  </td>' +
+          '</tr>'
+        );
+      }).join("");
+    }
+
+    function openCompForm(id) {
+      var db = PK.store.loadDB();
+      var c = id ? PK.store.getCompany(db, id) : null;
+      document.getElementById("cmTitle").textContent = c ? "Edit Company" : "Add Company";
+      document.getElementById("cmId").value = c ? c.id : "";
+      document.getElementById("cmName").value = c ? c.name : "";
+      document.getElementById("cmCode").value = c ? c.shortCode : "";
+      document.getElementById("cmCity").value = c ? (c.city || "") : "Mumbai";
+      document.getElementById("cmEmail").value = c ? (c.contactEmail || "") : "";
+      document.getElementById("cmPhone").value = c ? (c.contactPhone || "") : "";
+      document.querySelectorAll(".cm-type").forEach(function (chk) { chk.checked = c ? c.types.indexOf(chk.value) !== -1 : true; });
+      compModal.show();
+    }
+
+    function saveCompany(e) {
+      e.preventDefault();
+      var types = [];
+      document.querySelectorAll(".cm-type:checked").forEach(function (chk) { types.push(chk.value); });
+      if (types.length === 0) { PK.ui.toast("Select at least one insurance type.", "warning"); return; }
+      var db = PK.store.loadDB();
+      var id = document.getElementById("cmId").value;
+      var payload = {
+        name: document.getElementById("cmName").value.trim(),
+        shortCode: document.getElementById("cmCode").value.trim().toUpperCase(),
+        city: document.getElementById("cmCity").value.trim(),
+        contactEmail: document.getElementById("cmEmail").value.trim(),
+        contactPhone: document.getElementById("cmPhone").value.trim(),
+        types: types
+      };
+      if (id) {
+        Object.assign(PK.store.getCompany(db, id), payload);
+      } else {
+        payload.id = "CMP-" + payload.shortCode + "-" + (db.companies.length + 1);
+        payload.status = "Active";
+        db.companies.push(payload);
+      }
+      PK.store.saveDB(db);
+      compModal.hide();
+      renderCompanies();
+      PK.ui.toast("Company saved!", "success");
+    }
+
+    function toggleCompStatus(id) {
+      var db = PK.store.loadDB();
+      var c = PK.store.getCompany(db, id);
+      c.status = c.status === "Active" ? "Inactive" : "Active";
+      PK.store.saveDB(db);
+      renderCompanies();
+      PK.ui.toast(c.name + " marked " + c.status, "info");
+    }
+
+    function viewCompany(id) {
+      var db = PK.store.loadDB();
+      var c = PK.store.getCompany(db, id);
+      var pols = db.policies.filter(function (p) { return p.companyId === id; });
+      var ags = db.agents.filter(function (a) { return a.companies.some(function (ac) { return ac.companyId === id && ac.status === "Approved"; }); });
+      document.getElementById("cvTitle").textContent = c.name + " (" + c.shortCode + ")";
+      document.getElementById("cvBody").innerHTML =
+        '<p class="small text-muted">Types: ' + c.types.join(", ") + ' &bull; Contact: ' + c.contactEmail + ' | ' + c.contactPhone + '</p>' +
+        '<h6 class="fw-bold">Policies (' + pols.length + ')</h6><ul class="small">' + pols.map(function (p) { return '<li><strong>' + p.planName + '</strong> (' + p.category + ') — Premium ' + PK.ui.formatINR(p.premium) + '</li>'; }).join("") + '</ul>' +
+        '<h6 class="fw-bold">Approved Agents (' + ags.length + ')</h6><ul class="small">' + (ags.length ? ags.map(function (a) { return '<li>' + a.name + ' (' + a.email + ')</li>'; }).join("") : '<li class="text-muted">None yet</li>') + '</ul>';
+      viewModal.show();
+    }
+
+    function exportCompCSV() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("policykart_companies.csv", ["ID", "Name", "Code", "Types", "Email", "Status"], db.companies.map(function (c) {
+        return [c.id, c.name, c.shortCode, c.types.join("|"), c.contactEmail, c.status];
+      }));
+    }
+
+    if (ctx) renderCompanies();
+  </script>
+</body>
+</html>

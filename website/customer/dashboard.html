@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Customer Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div id="alertsArea" class="mb-3"></div>
+        <div class="row g-3 mb-4" id="custCards"></div>
+
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="pk-card p-4 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Application Status Timeline</h6>
+                <a href="applications.html" class="btn btn-sm btn-outline-pk">All Applications</a>
+              </div>
+              <div id="appTimelineBox"></div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="pk-card p-4 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Active Policies (From All Agents)</h6>
+                <a href="claims.html?new=1" class="btn btn-sm btn-pk"><i class="bi bi-plus-circle me-1"></i>Apply for Claim</a>
+              </div>
+              <div id="activePolList"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Forced Password Change Modal if accessed directly -->
+  <div class="modal fade" id="forcePwdModal" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form onsubmit="saveForcePwd(event)">
+          <div class="modal-header bg-warning-subtle"><h5 class="modal-title fw-bold">Change Temporary Password</h5></div>
+          <div class="modal-body">
+            <p class="small text-muted">Please set a new personal password to unlock your Customer Dashboard.</p>
+            <div class="mb-3"><label class="form-label">New Password</label><input type="password" class="form-control" id="fp1" minlength="6" required></div>
+            <div class="mb-2"><label class="form-label">Confirm Password</label><input type="password" class="form-control" id="fp2" minlength="6" required></div>
+          </div>
+          <div class="modal-footer"><button type="submit" class="btn btn-pk w-100">Save Password &amp; Unlock</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("customer", "dashboard", "Customer Overview");
+
+    function render() {
+      var db = PK.store.loadDB();
+      var cid = ctx.session.id;
+      var cust = PK.store.getCustomer(db, cid);
+      if (cust && cust.mustChangePassword) {
+        new bootstrap.Modal(document.getElementById("forcePwdModal")).show();
+      }
+
+      var myApps = db.applications.filter(function (a) { return a.customerId === cid; });
+      var activePols = myApps.filter(function (a) { return a.status === "Approved"; });
+      var pendApps = myApps.filter(function (a) { return a.status === "Pending" || a.status === "Query"; });
+      var myClaims = db.claims.filter(function (c) { return c.customerId === cid; });
+      var openClaims = myClaims.filter(function (c) { return c.status === "Pending" || c.status === "Query"; });
+      var recentPay = db.payments.filter(function (p) { return p.customerId === cid && p.status === "Success"; })
+        .reduce(function (s, p) { return s + Number(p.amount); }, 0);
+
+      // Alerts for queries
+      var queryApps = myApps.filter(function (a) { return a.status === "Query"; });
+      var alertsHtml = queryApps.map(function (a) {
+        var lastQ = (a.queries && a.queries[a.queries.length - 1]) ? a.queries[a.queries.length - 1].message : "Additional info requested.";
+        return '<div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2"><div><strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Agent Query on ' + a.id + ':</strong> ' + lastQ + '</div><a href="applications.html?reply=' + a.id + '" class="btn btn-sm btn-warning fw-semibold">Respond to Query</a></div>';
+      }).join("");
+      document.getElementById("alertsArea").innerHTML = alertsHtml;
+
+      var cards = [
+        { t: "Active Policies (All Agents)", v: activePols.length, i: "bi-shield-check", bg: "bg-success-subtle text-success", href: "policies.html" },
+        { t: "Pending / Query Apps", v: pendApps.length, i: "bi-file-earmark-text", bg: "bg-warning-subtle text-warning-emphasis", href: "applications.html" },
+        { t: "Open Claims", v: openClaims.length, i: "bi-clipboard2-pulse", bg: "bg-danger-subtle text-danger", href: "claims.html" },
+        { t: "Total Payments", v: PK.ui.formatINR(recentPay), i: "bi-credit-card", bg: "bg-info-subtle text-info", href: "payments.html" }
+      ];
+      document.getElementById("custCards").innerHTML = cards.map(function (c) {
+        return '<div class="col-6 col-xl-3"><div class="pk-card pk-stat-card p-3 d-flex align-items-center gap-3" onclick="window.location.href=\'' + c.href + '\'"><div class="pk-stat-icon ' + c.bg + '"><i class="bi ' + c.i + '"></i></div><div><div class="small text-muted">' + c.t + '</div><div class="fs-5 fw-bold">' + c.v + '</div></div></div></div>';
+      }).join("");
+
+      document.getElementById("appTimelineBox").innerHTML = myApps.length ? myApps.slice(0, 3).map(function (a) {
+        var latest = (a.timeline && a.timeline[a.timeline.length - 1]) ? a.timeline[a.timeline.length - 1].event : a.status;
+        return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><strong>' + a.id + '</strong> (' + a.primaryCategory + ') ' + PK.ui.statusBadge(a.status) + '<div class="small text-muted">' + latest + '</div></div><a href="applications.html?track=' + a.id + '" class="btn btn-sm btn-outline-pk">Track</a></div>';
+      }).join("") : '<div class="text-muted small">No applications yet.</div>';
+
+      document.getElementById("activePolList").innerHTML = activePols.length ? activePols.map(function (a) {
+        var ag = PK.store.getAgent(db, a.agentId);
+        var pnames = a.policyIds.map(function (pid) { var p = PK.store.getPolicy(db, pid); return p ? p.planName : pid; }).join(", ");
+        return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><strong>' + pnames + '</strong><div class="small text-muted"><code>' + a.policyNumber + '</code> &bull; Agent: ' + (ag ? ag.name : "") + ' &bull; Valid till ' + a.validTill + '</div></div><a href="claims.html?policy=' + a.policyNumber + '" class="btn btn-sm btn-outline-danger">Claim</a></div>';
+      }).join("") : '<div class="text-muted small">No active policies issued yet.</div>';
+    }
+
+    function saveForcePwd(e) {
+      e.preventDefault();
+      var p1 = document.getElementById("fp1").value;
+      if (p1 !== document.getElementById("fp2").value) { PK.ui.toast("Passwords do not match.", "warning"); return; }
+      var db = PK.store.loadDB();
+      var c = PK.store.getCustomer(db, ctx.session.id);
+      c.password = p1; c.mustChangePassword = false;
+      PK.store.saveDB(db);
+      bootstrap.Modal.getInstance(document.getElementById("forcePwdModal")).hide();
+      PK.ui.toast("Password updated! Dashboard unlocked.", "success");
+    }
+
+    if (ctx) render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Agent Customers</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div class="d-flex gap-2 flex-wrap">
+            <input type="search" class="form-control form-control-sm" style="width:220px;" id="cSearch" placeholder="Search name, mobile..." oninput="render()">
+            <select class="form-select form-select-sm" style="width:auto;" id="cStatus" onchange="render()">
+              <option value="All">All Statuses</option>
+              <option value="New">New</option>
+              <option value="Link Sent">Link Sent</option>
+              <option value="Opened">Opened</option>
+              <option value="Applied">Applied</option>
+              <option value="Active">Active</option>
+            </select>
+          </div>
+          <button class="btn btn-sm btn-pk" onclick="openCustModal()"><i class="bi bi-person-plus me-1"></i>Add Customer</button>
+        </div>
+
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th>Customer</th><th>Age / Income</th><th>Required Insurance</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+              <tbody id="custBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add/Edit Customer Modal -->
+  <div class="modal fade" id="custModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <form onsubmit="saveCustomer(event)">
+          <div class="modal-header"><h5 class="modal-title fw-bold" id="cmTitle">Add Customer</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <input type="hidden" id="cmId">
+            <div class="alert alert-info py-2 small"><i class="bi bi-info-circle me-1"></i><strong>Duplicate Guard (CUS-4):</strong> If mobile number already exists in PolicyKart, that customer is linked to your list instead of creating a duplicate!</div>
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label small fw-medium">Full Name *</label><input type="text" class="form-control" id="cmName" required></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Mobile Number *</label><input type="tel" class="form-control" id="cmMobile" required></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Email</label><input type="email" class="form-control" id="cmEmail"></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Age *</label><input type="number" class="form-control" id="cmAge" value="30" required></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Gender</label><select class="form-select" id="cmGender"><option>Male</option><option>Female</option><option>Other</option></select></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">City</label><input type="text" class="form-control" id="cmCity" value="Mumbai"></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Annual Income (₹) *</label><input type="number" class="form-control" id="cmIncome" value="600000" required></div>
+              <div class="col-12">
+                <label class="form-label small fw-medium">Required Insurance Type(s) *</label>
+                <div class="d-flex gap-3">
+                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Life" id="tLife"><label class="form-check-label" for="tLife">Life</label></div>
+                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Vehicle" id="tVeh"><label class="form-check-label" for="tVeh">Vehicle</label></div>
+                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Health" id="tHlt" checked><label class="form-check-label" for="tHlt">Health</label></div>
+                </div>
+              </div>
+              <div class="col-12"><label class="form-label small fw-medium">Notes</label><textarea class="form-control" rows="2" id="cmNotes"></textarea></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-pk">Save Customer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- View History Modal -->
+  <div class="modal fade" id="histModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="hmTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="hmBody"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("agent", "customers", "My Customers");
+    var custModal = new bootstrap.Modal(document.getElementById("custModal"));
+    var histModal = new bootstrap.Modal(document.getElementById("histModal"));
+
+    function render() {
+      var db = PK.store.loadDB();
+      var agId = ctx.session.id;
+      var q = document.getElementById("cSearch").value.trim().toLowerCase();
+      var stF = document.getElementById("cStatus").value;
+
+      var list = db.customers.filter(function (c) {
+        if (!c.agentIds || c.agentIds.indexOf(agId) === -1) return false;
+        var st = (c.agentStatuses && c.agentStatuses[agId]) || "New";
+        if (stF !== "All" && st !== stF) return false;
+        if (q && (c.name + " " + c.mobile + " " + (c.email || "")).toLowerCase().indexOf(q) === -1) return false;
+        return true;
+      });
+
+      document.getElementById("custBody").innerHTML = list.length ? list.map(function (c) {
+        var st = (c.agentStatuses && c.agentStatuses[agId]) || "New";
+        var hasApps = db.applications.some(function (a) { return a.customerId === c.id && a.agentId === agId; });
+        return (
+          '<tr>' +
+          '  <td><div class="fw-semibold">' + c.name + '</div><div class="small text-muted">' + c.mobile + ' &bull; ' + (c.email || "—") + '</div></td>' +
+          '  <td class="small">' + c.age + ' yrs &bull; ' + c.city + '<div class="text-muted">Income: ' + PK.ui.formatINR(c.annualIncome) + '</div></td>' +
+          '  <td>' + (c.requiredTypes || []).map(function (t) { return '<span class="badge bg-light text-dark border me-1">' + t + '</span>'; }).join("") + '</td>' +
+          '  <td>' + PK.ui.statusBadge(st) + '</td>' +
+          '  <td class="text-end text-nowrap">' +
+          '    <a href="control-panel.html?customer=' + c.id + '" class="btn btn-sm btn-pk me-1"><i class="bi bi-link-45deg me-1"></i>Send Link</a>' +
+          '    <button class="btn btn-sm btn-outline-success me-1" onclick="PK.ui.toast(\'Opened WhatsApp chat with ' + c.name + '\',\'info\')" title="WhatsApp"><i class="bi bi-whatsapp"></i></button>' +
+          '    <button class="btn btn-sm btn-outline-secondary me-1" onclick="viewHistory(\'' + c.id + '\')" title="View"><i class="bi bi-eye"></i></button>' +
+          '    <button class="btn btn-sm btn-outline-primary me-1" onclick="openCustModal(\'' + c.id + '\')" title="Edit"><i class="bi bi-pencil"></i></button>' +
+          (!hasApps ? '<button class="btn btn-sm btn-outline-danger" onclick="deleteCust(\'' + c.id + '\')" title="Delete"><i class="bi bi-trash"></i></button>' : '') +
+          '  </td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="5" class="text-center text-muted py-4">No customers found.</td></tr>';
+    }
+
+    function fillDemoCust() {
+      var r = Math.floor(100 + Math.random() * 899);
+      document.getElementById("cmName").value = "Meera Deshpande";
+      document.getElementById("cmMobile").value = "9833001" + r;
+      document.getElementById("cmEmail").value = "meera" + r + "@gmail.com";
+      document.getElementById("cmAge").value = "29";
+      document.getElementById("cmGender").value = "Female";
+      document.getElementById("cmCity").value = "Mumbai";
+      document.getElementById("cmIncome").value = "900000";
+      document.getElementById("cmNotes").value = "Collected at corporate booth; wants Health & Vehicle.";
+      document.getElementById("tVeh").checked = true;
+      document.getElementById("tHlt").checked = true;
+    }
+
+    function openCustModal(id) {
+      var db = PK.store.loadDB();
+      var c = id ? PK.store.getCustomer(db, id) : null;
+      document.getElementById("cmTitle").textContent = c ? "Edit Customer" : "Add Customer";
+      document.getElementById("cmId").value = c ? c.id : "";
+      document.getElementById("cmName").value = c ? c.name : "";
+      document.getElementById("cmMobile").value = c ? c.mobile : "";
+      document.getElementById("cmEmail").value = c ? (c.email || "") : "";
+      document.getElementById("cmAge").value = c ? c.age : 30;
+      document.getElementById("cmGender").value = c ? c.gender : "Male";
+      document.getElementById("cmCity").value = c ? c.city : "Mumbai";
+      document.getElementById("cmIncome").value = c ? c.annualIncome : 600000;
+      document.getElementById("cmNotes").value = c ? (c.notes || "") : "";
+      document.querySelectorAll(".cm-type").forEach(function (chk) { chk.checked = c ? c.requiredTypes.indexOf(chk.value) !== -1 : chk.value === "Health"; });
+      custModal.show();
+    }
+
+    function saveCustomer(e) {
+      e.preventDefault();
+      var types = [];
+      document.querySelectorAll(".cm-type:checked").forEach(function (chk) { types.push(chk.value); });
+      if (!types.length) { PK.ui.toast("Select at least one insurance type.", "warning"); return; }
+
+      var db = PK.store.loadDB();
+      var agId = ctx.session.id;
+      var id = document.getElementById("cmId").value;
+      var mobile = document.getElementById("cmMobile").value.trim();
+
+      if (id) {
+        var c = PK.store.getCustomer(db, id);
+        c.name = document.getElementById("cmName").value.trim();
+        c.mobile = mobile;
+        c.email = document.getElementById("cmEmail").value.trim();
+        c.age = Number(document.getElementById("cmAge").value);
+        c.gender = document.getElementById("cmGender").value;
+        c.city = document.getElementById("cmCity").value.trim();
+        c.annualIncome = Number(document.getElementById("cmIncome").value);
+        c.requiredTypes = types;
+        c.notes = document.getElementById("cmNotes").value.trim();
+      } else {
+        // CUS-4 duplicate recognition by mobile number
+        var existing = db.customers.find(function (x) { return x.mobile === mobile; });
+        if (existing) {
+          if (existing.agentIds.indexOf(agId) === -1) existing.agentIds.push(agId);
+          existing.agentStatuses = existing.agentStatuses || {};
+          if (!existing.agentStatuses[agId]) existing.agentStatuses[agId] = "New";
+          existing.requiredTypes = Array.from(new Set((existing.requiredTypes || []).concat(types)));
+          PK.ui.toast("Existing customer (" + existing.id + ") recognized by mobile & added to your list!", "info");
+        } else {
+          var newId = PK.store.nextId(db, "customerCounter", "CUST");
+          var agSt = {}; agSt[agId] = "New";
+          db.customers.unshift({
+            id: newId,
+            name: document.getElementById("cmName").value.trim(),
+            mobile: mobile,
+            email: document.getElementById("cmEmail").value.trim(),
+            password: "",
+            mustChangePassword: true,
+            dob: "",
+            age: Number(document.getElementById("cmAge").value),
+            gender: document.getElementById("cmGender").value,
+            city: document.getElementById("cmCity").value.trim(),
+            annualIncome: Number(document.getElementById("cmIncome").value),
+            requiredTypes: types,
+            agentIds: [agId],
+            agentStatuses: agSt,
+            notes: document.getElementById("cmNotes").value.trim(),
+            createdAt: PK.store.todayStr()
+          });
+          PK.ui.toast("New customer added (" + newId + ")!", "success");
+        }
+      }
+      PK.store.saveDB(db);
+      custModal.hide();
+      render();
+    }
+
+    function viewHistory(cid) {
+      var db = PK.store.loadDB();
+      var c = PK.store.getCustomer(db, cid);
+      var links = db.links.filter(function (l) { return l.customerId === cid && l.agentId === ctx.session.id; });
+      var apps = db.applications.filter(function (a) { return a.customerId === cid && a.agentId === ctx.session.id; });
+      document.getElementById("hmTitle").textContent = c.name + " — History";
+      document.getElementById("hmBody").innerHTML =
+        '<p class="small"><strong>Notes:</strong> ' + (c.notes || "—") + '</p>' +
+        '<h6 class="fw-bold">Shared Links (' + links.length + ')</h6><ul class="small">' + (links.length ? links.map(function (l) { return '<li><code>' + l.token + '</code> — ' + (l.opened ? "Opened" : "Not opened") + ' (' + l.status + ')</li>'; }).join("") : '<li class="text-muted">None</li>') + '</ul>' +
+        '<h6 class="fw-bold">Applications (' + apps.length + ')</h6><ul class="small">' + (apps.length ? apps.map(function (a) { return '<li>' + a.id + ' — ' + PK.ui.statusBadge(a.status) + ' ' + PK.ui.formatINR(a.payableAmount) + '</li>'; }).join("") : '<li class="text-muted">None</li>') + '</ul>';
+      histModal.show();
+    }
+
+    function deleteCust(cid) {
+      if (!confirm("Remove this customer from your list?")) return;
+      var db = PK.store.loadDB();
+      var c = PK.store.getCustomer(db, cid);
+      c.agentIds = c.agentIds.filter(function (id) { return id !== ctx.session.id; });
+      PK.store.saveDB(db);
+      render();
+      PK.ui.toast("Customer removed from your list.", "info");
+    }
+
+    if (ctx) {
+      render();
+      if (new URLSearchParams(window.location.search).get("add")) openCustModal();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Agent Claims Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="pk-card p-3 mb-3 d-flex gap-2 flex-wrap">
+          <select class="form-select form-select-sm" style="width:auto;" id="cStatus" onchange="render()">
+            <option value="All">All Statuses</option><option value="Pending">Pending</option><option value="Query">Query</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option>
+          </select>
+          <input type="date" class="form-control form-control-sm" style="width:auto;" id="cDate" onchange="render()">
+        </div>
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th>Claim ID</th><th>Policy No</th><th>Customer</th><th>Claimed</th><th>Approved</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+              <tbody id="claimsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal fade" id="clModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="cmTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="cmBody"></div>
+        <div class="modal-footer justify-content-between" id="cmFooter"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("agent", "claims", "Claims Review");
+    var modal = new bootstrap.Modal(document.getElementById("clModal"));
+
+    function render() {
+      var db = PK.store.loadDB();
+      var st = document.getElementById("cStatus").value;
+      var dt = document.getElementById("cDate").value;
+      var list = db.claims.filter(function (c) {
+        if (c.agentId !== ctx.session.id) return false;
+        if (st !== "All" && c.status !== st) return false;
+        if (dt && c.createdAt !== dt) return false;
+        return true;
+      });
+      document.getElementById("claimsBody").innerHTML = list.length ? list.map(function (c) {
+        var cust = PK.store.getCustomer(db, c.customerId);
+        return '<tr><td><strong>' + c.id + '</strong><div class="small text-muted">' + c.incidentDate + '</div></td><td><code>' + c.policyNumber + '</code></td><td>' + (cust ? cust.name : c.customerId) + '</td><td class="fw-semibold">' + PK.ui.formatINR(c.claimedAmount) + '</td><td class="text-success fw-semibold">' + (c.approvedAmount ? PK.ui.formatINR(c.approvedAmount) : "—") + '</td><td>' + PK.ui.statusBadge(c.status) + '</td><td class="text-end"><button class="btn btn-sm btn-pk" onclick="openClaim(\'' + c.id + '\')">View &amp; Decide</button></td></tr>';
+      }).join("") : '<tr><td colspan="7" class="text-center text-muted py-4">No claims for your policies.</td></tr>';
+    }
+
+    function openClaim(id) {
+      var db = PK.store.loadDB();
+      var c = db.claims.find(function (x) { return x.id === id; });
+      var cust = PK.store.getCustomer(db, c.customerId);
+      document.getElementById("cmTitle").textContent = "Claim " + c.id + " — " + (cust ? cust.name : "");
+      document.getElementById("cmBody").innerHTML =
+        '<p><strong>Policy:</strong> <code>' + c.policyNumber + '</code> &bull; <strong>Incident Date:</strong> ' + c.incidentDate + ' &bull; ' + PK.ui.statusBadge(c.status) + '</p>' +
+        '<p><strong>Description:</strong> ' + c.description + '</p>' +
+        '<p><strong>Claimed Amount:</strong> ' + PK.ui.formatINR(c.claimedAmount) + ' &bull; <strong>Approved:</strong> ' + PK.ui.formatINR(c.approvedAmount) + '</p>' +
+        '<h6 class="fw-bold">Documents</h6><div class="d-flex gap-2 mb-3">' + (c.documents || []).map(function (d) {
+          return '<button class="btn btn-sm btn-outline-secondary" onclick="PK.ui.openDocumentModal(\'Claim Document\',\'<h5>' + d + '</h5><p>Claim ' + c.id + '</p>\')"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>' + d + '</button>';
+        }).join("") + '</div>' +
+        '<h6 class="fw-bold">Comment History</h6><ul class="small">' + (c.comments || []).map(function (m) { return '<li><strong>' + m.actor + '</strong> (' + m.time + '): ' + m.text + '</li>'; }).join("") + '</ul>';
+
+      var foot = '<div>';
+      if (c.status === "Pending" || c.status === "Query") {
+        foot += '<button class="btn btn-success me-2" onclick="approveClaim(\'' + c.id + '\')">Approve</button>';
+        foot += '<button class="btn btn-warning me-2" onclick="queryClaim(\'' + c.id + '\')">Raise Query</button>';
+        foot += '<button class="btn btn-danger me-2" onclick="rejectClaim(\'' + c.id + '\')">Reject</button>';
+      }
+      foot += '</div><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>';
+      document.getElementById("cmFooter").innerHTML = foot;
+      modal.show();
+    }
+
+    function approveClaim(id) {
+      var db = PK.store.loadDB();
+      var c = db.claims.find(function (x) { return x.id === id; });
+      var amtStr = prompt("Enter approved settlement amount (₹):", String(c.claimedAmount));
+      if (amtStr === null) return;
+      var amt = Number(amtStr);
+      c.status = "Approved";
+      c.approvedAmount = amt;
+      c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Approved settlement of " + PK.ui.formatINR(amt) });
+      PK.store.saveDB(db);
+      modal.hide(); render(); PK.ui.toast("Claim approved & customer notified!", "success");
+    }
+
+    function queryClaim(id) {
+      var msg = prompt("Enter query for customer:");
+      if (!msg || !msg.trim()) return;
+      var db = PK.store.loadDB();
+      var c = db.claims.find(function (x) { return x.id === id; });
+      c.status = "Query";
+      c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Query: " + msg.trim() });
+      PK.store.saveDB(db);
+      openClaim(id); render(); PK.ui.toast("Query sent to customer!", "warning");
+    }
+
+    function rejectClaim(id) {
+      var reason = prompt("Enter required rejection reason:");
+      if (!reason || !reason.trim()) return;
+      var db = PK.store.loadDB();
+      var c = db.claims.find(function (x) { return x.id === id; });
+      c.status = "Rejected";
+      c.rejectReason = reason.trim();
+      c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Rejected: " + reason.trim() });
+      PK.store.saveDB(db);
+      modal.hide(); render(); PK.ui.toast("Claim rejected.", "danger");
+    }
+
+    if (ctx) render();
+  </script>
+</body>
+</html>

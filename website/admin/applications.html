@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Admin Applications</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="pk-card p-3 mb-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Status</label>
+              <select class="form-select form-select-sm" id="aStatus" onchange="renderApps()">
+                <option value="All">All</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Query">Query</option><option value="Rejected">Rejected</option><option value="Draft">Draft</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Agent</label>
+              <select class="form-select form-select-sm" id="aAgent" onchange="renderApps()"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Date</label>
+              <input type="date" class="form-control form-control-sm" id="aDate" onchange="renderApps()">
+            </div>
+            <div class="col-md-3 text-md-end">
+              <button class="btn btn-sm btn-outline-secondary me-1" onclick="clearAppFilters()">Clear</button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="exportAppsCSV()"><i class="bi bi-download me-1"></i>Export</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th>App ID</th><th>Customer</th><th>Agent</th><th>Policies</th><th>Payable</th><th>Status</th><th>Submitted</th><th class="text-end">Action</th></tr></thead>
+              <tbody id="appsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal fade" id="appViewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="avTitle">Application Detail (Read-Only)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="avBody"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/application-fields.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("admin", "applications", "Applications Oversight");
+    var modal = new bootstrap.Modal(document.getElementById("appViewModal"));
+
+    function loadFilterAgents() {
+      var db = PK.store.loadDB();
+      document.getElementById("aAgent").innerHTML = '<option value="All">All Agents</option>' + db.agents.map(function (a) { return '<option value="' + a.id + '">' + a.name + '</option>'; }).join("");
+    }
+
+    function clearAppFilters() {
+      document.getElementById("aStatus").value = "All";
+      document.getElementById("aAgent").value = "All";
+      document.getElementById("aDate").value = "";
+      renderApps();
+    }
+
+    function getFiltered(db) {
+      var st = document.getElementById("aStatus").value;
+      var ag = document.getElementById("aAgent").value;
+      var dt = document.getElementById("aDate").value;
+      return db.applications.filter(function (a) {
+        if (st !== "All" && a.status !== st) return false;
+        if (ag !== "All" && a.agentId !== ag) return false;
+        if (dt && !a.submittedAt.startsWith(dt)) return false;
+        return true;
+      });
+    }
+
+    function renderApps() {
+      var db = PK.store.loadDB();
+      document.getElementById("appsBody").innerHTML = getFiltered(db).map(function (a) {
+        var c = PK.store.getCustomer(db, a.customerId);
+        var ag = PK.store.getAgent(db, a.agentId);
+        var polNames = a.policyIds.map(function (id) { var p = PK.store.getPolicy(db, id); return p ? p.planName : id; }).join(", ");
+        return (
+          '<tr>' +
+          '  <td><strong>' + a.id + '</strong>' + (a.policyNumber ? '<div class="small text-success">' + a.policyNumber + '</div>' : '') + '</td>' +
+          '  <td>' + (c ? c.name : a.customerId) + '</td>' +
+          '  <td class="small">' + (ag ? ag.name : a.agentId) + '</td>' +
+          '  <td class="small">' + polNames + '</td>' +
+          '  <td class="fw-semibold">' + PK.ui.formatINR(a.payableAmount) + '</td>' +
+          '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
+          '  <td class="small text-muted">' + a.submittedAt + '</td>' +
+          '  <td class="text-end"><button class="btn btn-sm btn-outline-pk" onclick="viewApp(\'' + a.id + '\')">View</button></td>' +
+          '</tr>'
+        );
+      }).join("");
+    }
+
+    function viewApp(id) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === id; });
+      var cats = a.policyIds.map(function (pid) { var p = PK.store.getPolicy(db, pid); return p ? p.category : ""; }).filter(Boolean);
+      document.getElementById("avTitle").textContent = "Application " + a.id + " (" + a.status + ")";
+      var timelineHtml = '<div class="pk-timeline mb-3">' + (a.timeline || []).map(function (t) {
+        return '<div class="pk-timeline-item"><span class="pk-timeline-dot"></span><div class="small fw-semibold">' + t.event + '</div><div class="small text-muted">' + t.actor + ' &bull; ' + t.time + '</div></div>';
+      }).join("") + '</div>';
+      var docsHtml = '<div class="d-flex flex-wrap gap-2 mb-3">' + (a.documents || []).map(function (d) {
+        return '<span class="badge bg-light text-dark border p-2"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>' + d + '</span>';
+      }).join("") + '</div>';
+      document.getElementById("avBody").innerHTML =
+        '<h6 class="fw-bold">Timeline</h6>' + timelineHtml +
+        '<div class="d-flex justify-content-between align-items-center mb-2"><h6 class="fw-bold mb-0">Uploaded Documents</h6><button class="btn btn-sm btn-outline-secondary" onclick="PK.ui.toast(\'Documents bundle prepared for download.\',\'info\')"><i class="bi bi-download me-1"></i>Download Documents</button></div>' + docsHtml +
+        PK.fields.renderReadOnlySummary(a.formData, cats);
+      modal.show();
+    }
+
+    function exportAppsCSV() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("policykart_applications.csv", ["App ID", "Customer", "Agent", "Category", "Payable", "Status", "Policy No", "Date"],
+        getFiltered(db).map(function (a) { return [a.id, a.customerId, a.agentId, a.primaryCategory, a.payableAmount, a.status, a.policyNumber, a.submittedAt]; }));
+    }
+
+    if (ctx) { loadFilterAgents(); renderApps(); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Admin Agents</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <ul class="nav nav-pills" id="statusTabs">
+            <li class="nav-item"><button class="nav-link active" onclick="setStatusTab('All', this)">All</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setStatusTab('Pending', this)">Pending</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setStatusTab('Approved', this)">Approved</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setStatusTab('Rejected', this)">Rejected</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setStatusTab('Suspended', this)">Suspended</button></li>
+          </ul>
+          <div class="d-flex gap-2">
+            <input type="search" class="form-control form-control-sm" id="agentSearch" placeholder="Search name, email, license..." oninput="renderAgents()">
+            <button class="btn btn-sm btn-outline-secondary" onclick="exportAgentsCSV()"><i class="bi bi-download me-1"></i>Export</button>
+            <a href="add-agent.html" class="btn btn-sm btn-pk"><i class="bi bi-person-plus me-1"></i>Add Agent</a>
+          </div>
+        </div>
+
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Agent</th>
+                  <th>License / Agency</th>
+                  <th>Companies</th>
+                  <th>Reg Fee</th>
+                  <th>Premium Sold</th>
+                  <th>Status</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="agentsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Agent Detail Drawer/Modal -->
+  <div class="modal fade" id="agentDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="adTitle">Agent Details</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="adBody"></div>
+        <div class="modal-footer justify-content-between" id="adFooter"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("admin", "agents", "Manage Agents");
+    var activeStatus = "All";
+    var detailModal = new bootstrap.Modal(document.getElementById("agentDetailModal"));
+
+    function setStatusTab(st, btn) {
+      activeStatus = st;
+      document.querySelectorAll("#statusTabs .nav-link").forEach(function (b) { b.classList.remove("active"); });
+      if (btn) btn.classList.add("active");
+      renderAgents();
+    }
+
+    function getFilteredAgents(db) {
+      var q = document.getElementById("agentSearch").value.trim().toLowerCase();
+      return db.agents.filter(function (a) {
+        if (activeStatus !== "All" && a.status !== activeStatus) return false;
+        if (q) {
+          var hay = (a.name + " " + a.email + " " + a.licenseNumber + " " + a.mobile).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAgents() {
+      var db = PK.store.loadDB();
+      var list = getFilteredAgents(db);
+      var tbody = document.getElementById("agentsTableBody");
+
+      tbody.innerHTML = list.length ? list.map(function (a) {
+        var approvedComps = a.companies.filter(function (c) { return c.status === "Approved"; }).length;
+        var soldPrem = db.applications.filter(function (ap) { return ap.agentId === a.id && ap.status === "Approved"; })
+          .reduce(function (s, ap) { return s + Number(ap.payableAmount || 0); }, 0);
+        return (
+          '<tr>' +
+          '  <td><div class="fw-semibold">' + a.name + '</div><div class="small text-muted">' + a.email + ' &bull; ' + a.mobile + '</div></td>' +
+          '  <td><div class="small fw-medium">' + a.licenseNumber + '</div><div class="small text-muted">' + (a.agencyName || "Individual") + '</div></td>' +
+          '  <td><span class="badge bg-light text-dark border">' + approvedComps + '/' + a.companies.length + ' Approved</span></td>' +
+          '  <td>' + (a.feePaid ? PK.ui.statusBadge("Success") : PK.ui.statusBadge("Pending")) + '</td>' +
+          '  <td class="fw-semibold">' + PK.ui.formatINR(soldPrem) + '</td>' +
+          '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
+          '  <td class="text-end"><button class="btn btn-sm btn-outline-pk" onclick="openAgentModal(\'' + a.id + '\')"><i class="bi bi-eye me-1"></i>View &amp; Verify</button></td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="7" class="text-center text-muted py-4">No agents match your filter.</td></tr>';
+    }
+
+    function openAgentModal(agentId) {
+      var db = PK.store.loadDB();
+      var a = PK.store.getAgent(db, agentId);
+      if (!a) return;
+
+      document.getElementById("adTitle").textContent = a.name + " (" + a.id + ")";
+      var compRows = a.companies.map(function (c, idx) {
+        var comp = PK.store.getCompany(db, c.companyId);
+        return (
+          '<tr>' +
+          '  <td class="fw-semibold">' + (comp ? comp.name : c.companyId) + '</td>' +
+          '  <td><code>' + c.agentCode + '</code></td>' +
+          '  <td>' + PK.ui.statusBadge(c.status) + (c.reason ? '<div class="small text-danger mt-1">' + c.reason + '</div>' : '') + '</td>' +
+          '  <td class="text-end">' +
+          '    <button class="btn btn-xs btn-sm btn-success me-1" onclick="setCompanyStatus(\'' + a.id + '\',' + idx + ',\'Approved\')"><i class="bi bi-check-lg"></i> Approve Company</button>' +
+          '    <button class="btn btn-xs btn-sm btn-outline-danger" onclick="rejectCompany(\'' + a.id + '\',' + idx + ')"><i class="bi bi-x-lg"></i> Reject</button>' +
+          '  </td>' +
+          '</tr>'
+        );
+      }).join("");
+
+      document.getElementById("adBody").innerHTML =
+        '<div class="row g-3 mb-3">' +
+        '  <div class="col-md-4"><div class="small text-muted">Status</div><div>' + PK.ui.statusBadge(a.status) + '</div></div>' +
+        '  <div class="col-md-4"><div class="small text-muted">Email / Mobile</div><div class="small fw-semibold">' + a.email + '<br>' + a.mobile + '</div></div>' +
+        '  <div class="col-md-4"><div class="small text-muted">IRDAI License</div><div class="small fw-semibold">' + a.licenseNumber + '</div></div>' +
+        '  <div class="col-md-8"><div class="small text-muted">Address</div><div class="small">' + (a.address || "—") + '</div></div>' +
+        '  <div class="col-md-4"><div class="small text-muted">Registration Fee</div><div class="small fw-semibold">' + (a.feePaid ? "Paid (" + PK.ui.formatINR(a.feeAmount || 1500) + ")" : "Unpaid") + '</div></div>' +
+        '</div>' +
+        (a.rejectReason ? '<div class="alert alert-danger py-2 small"><strong>Reason:</strong> ' + a.rejectReason + '</div>' : '') +
+        '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 bg-light p-3 rounded border mb-3">' +
+        '  <div><i class="bi bi-file-earmark-pdf text-danger me-1"></i><strong>License / KYC Document:</strong> ' + (a.documentName || "License_Doc.pdf") + ' ' + PK.ui.statusBadge(a.docStatus || "Pending") + '</div>' +
+        '  <div class="d-flex gap-1 flex-wrap">' +
+        '    <button class="btn btn-sm btn-outline-secondary" onclick="downloadAgentDoc(\'' + a.id + '\')"><i class="bi bi-download me-1"></i>View</button>' +
+        '    <button class="btn btn-sm btn-success" onclick="setDocStatus(\'' + a.id + '\', \'Approved\')"><i class="bi bi-check-lg"></i> Approve Doc</button>' +
+        '    <button class="btn btn-sm btn-outline-danger" onclick="rejectDoc(\'' + a.id + '\')"><i class="bi bi-x-lg"></i> Reject Doc</button>' +
+        '  </div>' +
+        '</div>' +
+        '<h6 class="fw-bold mb-2">Company-by-Company Verification</h6>' +
+        '<div class="table-responsive"><table class="table table-sm align-middle"><thead class="table-light"><tr><th>Company</th><th>Agent Code</th><th>Status</th><th class="text-end">Action</th></tr></thead><tbody>' + compRows + '</tbody></table></div>';
+
+      var footerBtns = '<div>';
+      if (a.status === "Pending" || a.status === "Rejected") {
+        footerBtns += '<button class="btn btn-success me-2" onclick="setAgentStatus(\'' + a.id + '\', \'Approved\')"><i class="bi bi-check-circle me-1"></i>Verify &amp; Approve Agent</button>';
+      }
+      if (a.status === "Pending") {
+        footerBtns += '<button class="btn btn-outline-danger me-2" onclick="rejectAgent(\'' + a.id + '\')"><i class="bi bi-x-circle me-1"></i>Reject</button>';
+      }
+      if (a.status === "Approved") {
+        footerBtns += '<button class="btn btn-warning me-2" onclick="suspendAgent(\'' + a.id + '\')"><i class="bi bi-slash-circle me-1"></i>Suspend</button>';
+      }
+      if (a.status === "Suspended") {
+        footerBtns += '<button class="btn btn-success me-2" onclick="setAgentStatus(\'' + a.id + '\', \'Approved\')"><i class="bi bi-arrow-clockwise me-1"></i>Reactivate</button>';
+      }
+      footerBtns += '</div><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>';
+      document.getElementById("adFooter").innerHTML = footerBtns;
+      detailModal.show();
+    }
+
+    function recomputeAgentApproval(a) {
+      var docSt = a.docStatus || "Pending";
+      var anyCompRejected = (a.companies || []).some(function (c) { return c.status === "Rejected"; });
+      var allCompApproved = (a.companies || []).length > 0 && (a.companies || []).every(function (c) { return c.status === "Approved"; });
+      if (docSt === "Rejected" || anyCompRejected) {
+        a.status = "Rejected";
+        if (!a.rejectReason) a.rejectReason = "One or more documents/companies were rejected.";
+      } else if (docSt === "Approved" && allCompApproved) {
+        if (a.status !== "Suspended") {
+          a.status = "Approved";
+          a.rejectReason = "";
+        }
+      } else if (a.status !== "Suspended") {
+        a.status = "Pending";
+      }
+    }
+
+    function setDocStatus(agentId, st, reason) {
+      var db = PK.store.loadDB();
+      var a = PK.store.getAgent(db, agentId);
+      a.docStatus = st;
+      if (st === "Rejected") a.rejectReason = reason || "License/KYC document rejected.";
+      recomputeAgentApproval(a);
+      PK.store.addLog(db, "Admin", "Marked KYC document as " + st + " for " + a.name + " (Agent: " + a.status + ")");
+      PK.store.saveDB(db);
+      openAgentModal(agentId);
+      renderAgents();
+      PK.ui.toast("Document " + st + ". Agent status: " + a.status, st === "Rejected" ? "danger" : "success");
+    }
+
+    function rejectDoc(agentId) {
+      var reason = prompt("Enter reason for rejecting License/KYC document:");
+      if (reason === null || !reason.trim()) return;
+      setDocStatus(agentId, "Rejected", reason.trim());
+    }
+
+    function setCompanyStatus(agentId, idx, st, reason) {
+      var db = PK.store.loadDB();
+      var a = PK.store.getAgent(db, agentId);
+      a.companies[idx].status = st;
+      a.companies[idx].reason = reason || "";
+      if (st === "Rejected") a.rejectReason = reason || ("Company " + a.companies[idx].companyId + " rejected.");
+      recomputeAgentApproval(a);
+      PK.store.addLog(db, "Admin", "Marked company " + a.companies[idx].companyId + " as " + st + " for " + a.name + " (Agent: " + a.status + ")");
+      PK.store.saveDB(db);
+      openAgentModal(agentId);
+      renderAgents();
+      PK.ui.toast("Company " + st + ". Agent status: " + a.status, st === "Rejected" ? "danger" : "success");
+    }
+
+    function rejectCompany(agentId, idx) {
+      var reason = prompt("Enter reason for rejecting this company selection:");
+      if (reason === null || !reason.trim()) return;
+      setCompanyStatus(agentId, idx, "Rejected", reason.trim());
+    }
+
+    function setAgentStatus(agentId, st, reason) {
+      var db = PK.store.loadDB();
+      var a = PK.store.getAgent(db, agentId);
+      if (st === "Approved") {
+        var docOk = (a.docStatus || "Pending") === "Approved";
+        var compsOk = (a.companies || []).length > 0 && (a.companies || []).every(function (c) { return c.status === "Approved"; });
+        if (!docOk || !compsOk) {
+          PK.ui.toast("Cannot approve yet: Approve the License/KYC document and ALL selected companies first.", "warning");
+          return;
+        }
+      }
+      a.status = st;
+      if (st === "Approved") {
+        a.rejectReason = "";
+      } else if (reason) {
+        a.rejectReason = reason;
+      }
+      PK.store.addLog(db, "Admin", "Updated agent " + a.name + " status to " + st);
+      PK.store.saveDB(db);
+      openAgentModal(agentId);
+      renderAgents();
+      PK.ui.toast("Agent status set to " + st + "!", "success");
+    }
+
+    function rejectAgent(agentId) {
+      var reason = prompt("Enter rejection reason (will notify agent):");
+      if (reason === null || !reason.trim()) return;
+      setAgentStatus(agentId, "Rejected", reason.trim());
+    }
+
+    function suspendAgent(agentId) {
+      if (!confirm("Suspend this agent? They will be blocked from logging in immediately.")) return;
+      var reason = prompt("Suspension reason (optional):") || "Suspended by Administrator";
+      setAgentStatus(agentId, "Suspended", reason);
+    }
+
+    function downloadAgentDoc(agentId) {
+      var db = PK.store.loadDB();
+      var a = PK.store.getAgent(db, agentId);
+      PK.ui.openDocumentModal("Agent Document — " + a.documentName,
+        '<div class="border p-4 rounded"><h5>IRDAI License &amp; KYC Verification Copy</h5><hr><p><strong>Agent:</strong> ' + a.name + ' (' + a.id + ')</p><p><strong>License Number:</strong> ' + a.licenseNumber + '</p><p><strong>File Name:</strong> ' + a.documentName + '</p><p class="text-muted small">Verified IRDAI advisor document copy on file.</p></div>'
+      );
+    }
+
+    function exportAgentsCSV() {
+      var db = PK.store.loadDB();
+      var rows = getFilteredAgents(db).map(function (a) {
+        return [a.id, a.name, a.email, a.mobile, a.licenseNumber, a.status, a.feePaid ? "Paid" : "Unpaid"];
+      });
+      PK.store.exportCSV("policykart_agents.csv", ["ID", "Name", "Email", "Mobile", "License", "Status", "Fee"], rows);
+      PK.ui.toast("Agents CSV exported!", "success");
+    }
+
+    if (ctx) {
+      var p = new URLSearchParams(window.location.search);
+      if (p.get("status")) {
+        var tabBtn = Array.from(document.querySelectorAll("#statusTabs .nav-link")).find(function (b) { return b.textContent === p.get("status"); });
+        setStatusTab(p.get("status"), tabBtn);
+      } else {
+        renderAgents();
+      }
+      if (p.get("inspect")) openAgentModal(p.get("inspect"));
+    }
+  </script>
+</body>
+</html>

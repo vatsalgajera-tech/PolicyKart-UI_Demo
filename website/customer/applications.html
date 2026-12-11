@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — My Applications</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <ul class="nav nav-pills mb-3" id="appTabs">
+          <li class="nav-item"><button class="nav-link active" onclick="setTab('All', this)">All</button></li>
+          <li class="nav-item"><button class="nav-link" onclick="setTab('Pending', this)">Pending</button></li>
+          <li class="nav-item"><button class="nav-link" onclick="setTab('Query', this)">Query</button></li>
+          <li class="nav-item"><button class="nav-link" onclick="setTab('Approved', this)">Approved</button></li>
+          <li class="nav-item"><button class="nav-link" onclick="setTab('Rejected', this)">Rejected</button></li>
+          <li class="nav-item"><button class="nav-link" onclick="setTab('Draft', this)">Draft</button></li>
+        </ul>
+
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th>App ID</th><th>Policies</th><th>Agent</th><th>Payable</th><th>Status</th><th>Updated</th><th class="text-end">Actions</th></tr></thead>
+              <tbody id="appsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Track / Query Reply Modal -->
+  <div class="modal fade" id="trackModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="tmTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="tmBody"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/application-fields.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("customer", "applications", "My Applications");
+    var activeTab = "All";
+    var modal = new bootstrap.Modal(document.getElementById("trackModal"));
+
+    function setTab(t, btn) {
+      activeTab = t;
+      document.querySelectorAll("#appTabs .nav-link").forEach(function (b) { b.classList.remove("active"); });
+      if (btn) btn.classList.add("active");
+      render();
+    }
+
+    function render() {
+      var db = PK.store.loadDB();
+      var list = db.applications.filter(function (a) {
+        if (a.customerId !== ctx.session.id) return false;
+        if (activeTab !== "All" && a.status !== activeTab) return false;
+        return true;
+      });
+      document.getElementById("appsBody").innerHTML = list.length ? list.map(function (a) {
+        var ag = PK.store.getAgent(db, a.agentId);
+        var pnames = a.policyIds.map(function (pid) { var p = PK.store.getPolicy(db, pid); return p ? p.planName : pid; }).join(", ");
+        var link = db.links.find(function (l) { return l.customerId === a.customerId && l.agentId === a.agentId; });
+        return (
+          '<tr>' +
+          '  <td><strong>' + a.id + '</strong>' + (a.policyNumber ? '<div class="small text-success"><code>' + a.policyNumber + '</code></div>' : '') + '</td>' +
+          '  <td class="small">' + pnames + '</td>' +
+          '  <td class="small">' + (ag ? ag.name : a.agentId) + '</td>' +
+          '  <td>' + PK.ui.formatINR(a.payableAmount) + '<div>' + PK.ui.statusBadge(a.paymentStatus) + '</div></td>' +
+          '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
+          '  <td class="small text-muted">' + a.updatedAt + '</td>' +
+          '  <td class="text-end text-nowrap">' +
+          '    <button class="btn btn-sm btn-outline-pk me-1" onclick="openTrack(\'' + a.id + '\')">View / Track</button>' +
+          (a.status === "Query" ? '<button class="btn btn-sm btn-warning me-1" onclick="openTrack(\'' + a.id + '\')">Respond to Query</button>' : '') +
+          (a.status === "Draft" && link ? '<a href="../policy-link.html?token=' + link.token + '" class="btn btn-sm btn-primary me-1">Resume</a>' : '') +
+          (a.paymentStatus !== "Success" ? '<button class="btn btn-sm btn-success me-1" onclick="retryPay(\'' + a.id + '\')">Retry Payment</button>' : '') +
+          '    <button class="btn btn-sm btn-outline-secondary" onclick="downloadPdf(\'' + a.id + '\')"><i class="bi bi-file-earmark-pdf"></i></button>' +
+          '  </td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="7" class="text-center text-muted py-4">No applications in this status.</td></tr>';
+    }
+
+    function openTrack(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      document.getElementById("tmTitle").textContent = "Track Application " + a.id + " (" + a.status + ")";
+
+      var tlHtml = '<div class="pk-timeline mb-4">' + (a.timeline || []).map(function (t) {
+        return '<div class="pk-timeline-item"><span class="pk-timeline-dot"></span><div class="small fw-semibold">' + t.event + '</div><div class="small text-muted">' + t.actor + ' &bull; ' + t.time + '</div></div>';
+      }).join("") + '</div>';
+
+      var querySection = "";
+      if (a.queries && a.queries.length) {
+        querySection += '<div class="alert alert-warning"><h6 class="fw-bold">Agent Queries &amp; Replies</h6>' + a.queries.map(function (q) {
+          return '<div class="small mb-1"><strong>' + q.sender + '</strong> (' + q.time + '): ' + q.message + '</div>';
+        }).join("") + '</div>';
+      }
+      if (a.status === "Query") {
+        querySection +=
+          '<form class="border rounded p-3 bg-light mb-3" onsubmit="submitQueryReply(event, \'' + a.id + '\')">' +
+          '  <h6 class="fw-bold">Respond to Query &amp; Resubmit</h6>' +
+          '  <textarea class="form-control mb-2" id="qReplyTxt" rows="2" placeholder="Write your reply / clarification..." required></textarea>' +
+          '  <input type="file" class="form-control form-control-sm mb-2" id="qReplyFile" accept=".pdf,.jpg,.png">' +
+          '  <button type="submit" class="btn btn-sm btn-pk">Submit Reply &amp; Move to Pending</button>' +
+          '</form>';
+      }
+      if (a.rejectReason) {
+        querySection += '<div class="alert alert-danger small"><strong>Rejection Reason:</strong> ' + a.rejectReason + '</div>';
+      }
+
+      document.getElementById("tmBody").innerHTML =
+        '<h6 class="fw-bold">Status Timeline</h6>' + tlHtml + querySection +
+        '<h6 class="fw-bold">Uploaded Documents</h6><div class="d-flex flex-wrap gap-2">' + (a.documents || []).map(function (d) { return '<span class="badge bg-light text-dark border p-2">' + d + '</span>'; }).join("") + '</div>';
+      modal.show();
+    }
+
+    function submitQueryReply(e, appId) {
+      e.preventDefault();
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      var txt = document.getElementById("qReplyTxt").value.trim();
+      var f = document.getElementById("qReplyFile").files[0];
+      if (f) { a.documents = a.documents || []; a.documents.push(f.name); }
+      a.queries.push({ sender: ctx.session.name + " (Customer)", time: PK.store.nowStr(), message: txt + (f ? " [Attached: " + f.name + "]" : "") });
+      a.status = "Pending";
+      a.updatedAt = PK.store.nowStr();
+      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name, event: "Replied to query & resubmitted for agent review" });
+      PK.store.saveDB(db);
+      openTrack(appId);
+      render();
+      PK.ui.toast("Reply submitted! Application moved back to Pending review.", "success");
+    }
+
+    function retryPay(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      var payId = PK.store.nextId(db, "paymentCounter", "PAY");
+      db.payments.unshift({
+        id: payId, type: "Policy Premium", applicationId: a.id, customerId: ctx.session.id, agentId: a.agentId,
+        amount: a.payableAmount, baseAmount: a.premiumTotal, taxAmount: a.gstAmount, method: "UPI",
+        gatewayTxnId: "RZP-RETRY-" + Date.now().toString().slice(-5), receiptNo: "RCPT-2026-" + payId.split("-")[1],
+        status: "Success", date: PK.store.todayStr()
+      });
+      a.paymentStatus = "Success";
+      a.paymentId = payId;
+      a.status = "Pending";
+      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name, event: "Retry payment succeeded (" + payId + "). Sent to agent review." });
+      PK.store.saveDB(db);
+      render();
+      PK.ui.toast("Payment succeeded! Application is now Pending review.", "success");
+    }
+
+    function downloadPdf(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      var cats = a.policyIds.map(function (pid) { var p = PK.store.getPolicy(db, pid); return p ? p.category : ""; }).filter(Boolean);
+      PK.ui.openDocumentModal("Submitted Application PDF — " + a.id, PK.fields.renderReadOnlySummary(a.formData, cats));
+    }
+
+    if (ctx) {
+      render();
+      var p = new URLSearchParams(window.location.search);
+      if (p.get("track") || p.get("reply")) openTrack(p.get("track") || p.get("reply"));
+    }
+  </script>
+</body>
+</html>

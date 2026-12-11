@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — My Companies</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <ul class="nav nav-pills" id="compTabs">
+            <li class="nav-item"><button class="nav-link active" onclick="setTab('All', this)">All</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setTab('Approved', this)">Approved</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setTab('Pending', this)">Pending</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setTab('Rejected', this)">Rejected</button></li>
+          </ul>
+          <button class="btn btn-sm btn-pk" onclick="openReqModal()"><i class="bi bi-plus-circle me-1"></i>Request New Company</button>
+        </div>
+        <div class="row g-3" id="myCompGrid"></div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal fade" id="reqCompModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form onsubmit="submitCompanyReq(event)">
+          <div class="modal-header"><h5 class="modal-title fw-bold">Request Additional Company</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <div class="mb-3"><label class="form-label fw-medium">Select Company *</label><select class="form-select" id="rcSelect" required></select></div>
+            <div class="mb-3"><label class="form-label fw-medium">Your Agent Code with this Company *</label><input type="text" class="form-control" id="rcCode" placeholder="e.g. STAR-MUM-551" required></div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-pk">Submit Request</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("agent", "companies", "My Companies");
+    var activeTab = "All";
+    var reqModal = new bootstrap.Modal(document.getElementById("reqCompModal"));
+
+    function setTab(t, btn) {
+      activeTab = t;
+      document.querySelectorAll("#compTabs .nav-link").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      render();
+    }
+
+    function render() {
+      var db = PK.store.loadDB();
+      var ag = PK.store.getAgent(db, ctx.session.id);
+      var list = (ag.companies || []).filter(function (c) { return activeTab === "All" || c.status === activeTab; });
+      document.getElementById("myCompGrid").innerHTML = list.length ? list.map(function (c) {
+        var comp = PK.store.getCompany(db, c.companyId);
+        var polCount = db.policies.filter(function (p) { return p.companyId === c.companyId && p.status === "Active"; }).length;
+        return (
+          '<div class="col-md-6 col-lg-4">' +
+          '  <div class="pk-card p-4 h-100 d-flex flex-column justify-content-between">' +
+          '    <div>' +
+          '      <div class="d-flex justify-content-between align-items-start mb-2"><span class="badge bg-light text-dark border">' + (comp ? comp.shortCode : c.companyId) + '</span>' + PK.ui.statusBadge(c.status) + '</div>' +
+          '      <h5 class="fw-bold mb-1">' + (comp ? comp.name : c.companyId) + '</h5>' +
+          '      <div class="small text-muted mb-2">Agent Code: <code>' + c.agentCode + '</code></div>' +
+          '      <div class="small text-secondary mb-3">' + polCount + ' Active Policies</div>' +
+          (c.reason ? '<div class="alert alert-danger py-1 px-2 small">' + c.reason + '</div>' : '') +
+          '    </div>' +
+          (c.status === "Approved" ? '<a href="policies.html?company=' + c.companyId + '" class="btn btn-sm btn-outline-pk w-100">View Policies</a>' : '<button class="btn btn-sm btn-light border w-100" disabled>Awaiting Admin Approval</button>') +
+          '  </div>' +
+          '</div>'
+        );
+      }).join("") : '<div class="col-12"><div class="pk-card p-4 text-center text-muted">No companies in this status.</div></div>';
+    }
+
+    function openReqModal() {
+      var db = PK.store.loadDB();
+      var ag = PK.store.getAgent(db, ctx.session.id);
+      var existingIds = ag.companies.map(function (c) { return c.companyId; });
+      var avail = db.companies.filter(function (c) { return c.status === "Active" && existingIds.indexOf(c.id) === -1; });
+      if (avail.length === 0) { PK.ui.toast("You have already selected/requested all active companies.", "info"); return; }
+      document.getElementById("rcSelect").innerHTML = avail.map(function (c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join("");
+      reqModal.show();
+    }
+
+    function submitCompanyReq(e) {
+      e.preventDefault();
+      var db = PK.store.loadDB();
+      var ag = PK.store.getAgent(db, ctx.session.id);
+      ag.companies.push({
+        companyId: document.getElementById("rcSelect").value,
+        agentCode: document.getElementById("rcCode").value.trim(),
+        status: "Pending",
+        reason: ""
+      });
+      PK.store.addLog(db, ag.name, "Requested approval for new company " + document.getElementById("rcSelect").value);
+      PK.store.saveDB(db);
+      reqModal.hide();
+      render();
+      PK.ui.toast("Company approval request sent to Admin!", "success");
+    }
+
+    if (ctx) render();
+  </script>
+</body>
+</html>

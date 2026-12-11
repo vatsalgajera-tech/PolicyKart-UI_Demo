@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Admin Customers</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="pk-card p-3 mb-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4"><input type="search" class="form-control form-control-sm" id="cSearch" placeholder="Search name, ID, mobile..." oninput="renderCustomers()"></div>
+            <div class="col-md-3"><select class="form-select form-select-sm" id="cAgent" onchange="renderCustomers()"></select></div>
+            <div class="col-md-2">
+              <select class="form-select form-select-sm" id="cType" onchange="renderCustomers()">
+                <option value="All">All Types</option><option value="Life">Life</option><option value="Vehicle">Vehicle</option><option value="Health">Health</option>
+              </select>
+            </div>
+            <div class="col-md-3 text-md-end"><button class="btn btn-sm btn-outline-secondary" onclick="exportCustCSV()"><i class="bi bi-download me-1"></i>Export CSV</button></div>
+          </div>
+        </div>
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th>Customer</th><th>Contact</th><th>Agents</th><th>Insurance Needs</th><th>Apps / Policies</th><th class="text-end">Action</th></tr></thead>
+              <tbody id="custBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal fade" id="custViewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="cvTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="cvBody"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("admin", "customers", "All Customers");
+    var modal = new bootstrap.Modal(document.getElementById("custViewModal"));
+
+    function loadAgents() {
+      var db = PK.store.loadDB();
+      document.getElementById("cAgent").innerHTML = '<option value="All">All Agents</option>' + db.agents.map(function (a) { return '<option value="' + a.id + '">' + a.name + '</option>'; }).join("");
+    }
+
+    function getFiltered(db) {
+      var q = document.getElementById("cSearch").value.trim().toLowerCase();
+      var ag = document.getElementById("cAgent").value;
+      var tp = document.getElementById("cType").value;
+      return db.customers.filter(function (c) {
+        if (q && (c.name + " " + c.id + " " + c.mobile + " " + (c.email || "")).toLowerCase().indexOf(q) === -1) return false;
+        if (ag !== "All" && (!c.agentIds || c.agentIds.indexOf(ag) === -1)) return false;
+        if (tp !== "All" && (!c.requiredTypes || c.requiredTypes.indexOf(tp) === -1)) return false;
+        return true;
+      });
+    }
+
+    function renderCustomers() {
+      var db = PK.store.loadDB();
+      var list = getFiltered(db);
+      document.getElementById("custBody").innerHTML = list.map(function (c) {
+        var agNames = (c.agentIds || []).map(function (id) { var a = PK.store.getAgent(db, id); return a ? a.name : id; }).join(", ");
+        var apps = db.applications.filter(function (a) { return a.customerId === c.id; });
+        var activePols = apps.filter(function (a) { return a.status === "Approved"; }).length;
+        return (
+          '<tr>' +
+          '  <td><div class="fw-semibold">' + c.name + '</div><div class="small text-muted">' + c.id + ' &bull; Age ' + c.age + ', ' + c.city + '</div></td>' +
+          '  <td class="small">' + c.mobile + '<br><span class="text-muted">' + (c.email || "—") + '</span></td>' +
+          '  <td class="small">' + agNames + '</td>' +
+          '  <td>' + (c.requiredTypes || []).map(function (t) { return '<span class="badge bg-light text-dark border me-1">' + t + '</span>'; }).join("") + '</td>' +
+          '  <td class="small">' + apps.length + ' Apps / <strong>' + activePols + ' Active</strong></td>' +
+          '  <td class="text-end"><button class="btn btn-sm btn-outline-pk" onclick="viewCust(\'' + c.id + '\')">View</button></td>' +
+          '</tr>'
+        );
+      }).join("");
+    }
+
+    function viewCust(id) {
+      var db = PK.store.loadDB();
+      var c = PK.store.getCustomer(db, id);
+      var apps = db.applications.filter(function (a) { return a.customerId === id; });
+      var pays = db.payments.filter(function (p) { return p.customerId === id; });
+      var claims = db.claims.filter(function (cl) { return cl.customerId === id; });
+      document.getElementById("cvTitle").textContent = c.name + " (" + c.id + ")";
+      document.getElementById("cvBody").innerHTML =
+        '<div class="row g-2 mb-3 small"><div class="col-md-4"><strong>Mobile:</strong> ' + c.mobile + '</div><div class="col-md-4"><strong>Email:</strong> ' + (c.email || "—") + '</div><div class="col-md-4"><strong>Income:</strong> ' + PK.ui.formatINR(c.annualIncome) + '</div></div>' +
+        '<h6 class="fw-bold">Applications &amp; Policies (' + apps.length + ')</h6><ul class="small">' + (apps.length ? apps.map(function (a) { return '<li>' + a.id + ' (' + a.primaryCategory + ') — ' + PK.ui.statusBadge(a.status) + (a.policyNumber ? ' <code>' + a.policyNumber + '</code>' : '') + '</li>'; }).join("") : '<li class="text-muted">None</li>') + '</ul>' +
+        '<h6 class="fw-bold">Payments (' + pays.length + ')</h6><ul class="small">' + (pays.length ? pays.map(function (p) { return '<li>' + p.receiptNo + ' — ' + PK.ui.formatINR(p.amount) + ' ' + PK.ui.statusBadge(p.status) + '</li>'; }).join("") : '<li class="text-muted">None</li>') + '</ul>' +
+        '<h6 class="fw-bold">Claims (' + claims.length + ')</h6><ul class="small">' + (claims.length ? claims.map(function (cl) { return '<li>' + cl.id + ' (' + cl.policyNumber + ') — ' + PK.ui.formatINR(cl.claimedAmount) + ' ' + PK.ui.statusBadge(cl.status) + '</li>'; }).join("") : '<li class="text-muted">None</li>') + '</ul>';
+      modal.show();
+    }
+
+    function exportCustCSV() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("policykart_customers.csv", ["ID", "Name", "Mobile", "Email", "City", "Income"], getFiltered(db).map(function (c) {
+        return [c.id, c.name, c.mobile, c.email, c.city, c.annualIncome];
+      }));
+    }
+
+    if (ctx) { loadAgents(); renderCustomers(); }
+  </script>
+</body>
+</html>

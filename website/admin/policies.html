@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Admin Policies</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="pk-card p-3 mb-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small fw-medium mb-1">Company</label>
+              <select class="form-select form-select-sm" id="fCompany" onchange="renderPolicies()"></select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-medium mb-1">Category</label>
+              <select class="form-select form-select-sm" id="fCategory" onchange="renderPolicies()"></select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-medium mb-1">Status</label>
+              <select class="form-select form-select-sm" id="fStatus" onchange="renderPolicies()">
+                <option value="All">All</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+            <div class="col-md-5 d-flex justify-content-md-end gap-2">
+              <button class="btn btn-sm btn-outline-secondary" onclick="clearFilters()">Clear</button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="exportPoliciesCSV()"><i class="bi bi-download me-1"></i>Export</button>
+              <button class="btn btn-sm btn-pk" onclick="openPolicyForm()"><i class="bi bi-plus-lg me-1"></i>Add Policy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pk-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>Plan Name</th><th>Company</th><th>Category</th><th>Coverage</th><th>Premium</th><th>Commission</th><th>Eligibility</th><th>Status</th><th class="text-end">Actions</th></tr>
+              </thead>
+              <tbody id="policiesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add/Edit Policy Modal -->
+  <div class="modal fade" id="polFormModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form onsubmit="savePolicy(event)">
+          <div class="modal-header"><h5 class="modal-title fw-bold" id="pfTitle">Add Policy</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body">
+            <input type="hidden" id="pfId">
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label small fw-medium">Company *</label><select class="form-select" id="pfCompany" onchange="syncCompanyCategories()" required></select></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Category (Registered for Company) *</label><select class="form-select" id="pfCategory" required></select></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Plan Name *</label><input type="text" class="form-control" id="pfName" required></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Sum Insured (₹) *</label><input type="number" class="form-control" id="pfCoverage" required></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Annual Premium (₹) *</label><input type="number" class="form-control" id="pfPremium" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Term *</label><input type="text" class="form-control" id="pfTerm" placeholder="e.g. 1 Year or 20 Years" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Commission Rate (%) *</label><input type="number" step="0.5" class="form-control" id="pfComm" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Brochure PDF</label><input type="file" class="form-control" accept=".pdf" onchange="pickBrochure(this)"><div class="form-text text-success small" id="pfBrochureTxt">Default brochure</div></div>
+              <div class="col-12"><label class="form-label small fw-medium">Benefits</label><textarea class="form-control" rows="2" id="pfBenefits"></textarea></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Exclusions</label><textarea class="form-control" rows="2" id="pfExclusions"></textarea></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Terms &amp; Conditions</label><textarea class="form-control" rows="2" id="pfTerms"></textarea></div>
+              <div class="col-12"><hr class="my-1"><h6 class="fw-bold mb-2">Eligibility Rules</h6></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Min Age</label><input type="number" class="form-control" id="pfMinAge" value="18"></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Max Age</label><input type="number" class="form-control" id="pfMaxAge" value="65"></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Min Annual Income (₹)</label><input type="number" class="form-control" id="pfMinIncome" value="0"></div>
+              <div class="col-md-3 d-flex align-items-end gap-3">
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="pfSmoker" checked><label class="form-check-label small" for="pfSmoker">Smoker OK</label></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="pfPED" checked><label class="form-check-label small" for="pfPED">PED OK</label></div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-pk">Save Policy</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Policy Detail Modal -->
+  <div class="modal fade" id="polViewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="pvTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="pvBody"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("admin", "policies", "Manage Policies");
+    var formModal = new bootstrap.Modal(document.getElementById("polFormModal"));
+    var viewModal = new bootstrap.Modal(document.getElementById("polViewModal"));
+    var brochureFile = "Policy_Brochure.pdf";
+
+    function syncCompanyCategories(selectedCategory) {
+      var db = PK.store.loadDB();
+      var compId = document.getElementById("pfCompany").value;
+      var comp = PK.store.getCompany(db, compId);
+      var allowedTypes = comp && comp.types ? comp.types : [];
+      var cats = db.categories.filter(function (c) {
+        return c.status === "Active" && allowedTypes.indexOf(c.name) !== -1;
+      });
+      var sel = document.getElementById("pfCategory");
+      sel.innerHTML = cats.length
+        ? cats.map(function (c) { return '<option value="' + c.name + '">' + c.name + '</option>'; }).join("")
+        : '<option value="">No registered categories for this company</option>';
+      if (selectedCategory && allowedTypes.indexOf(selectedCategory) !== -1) {
+        sel.value = selectedCategory;
+      }
+    }
+
+    function loadDropdowns() {
+      var db = PK.store.loadDB();
+      document.getElementById("fCompany").innerHTML = '<option value="All">All Companies</option>' + db.companies.map(function (c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join("");
+      document.getElementById("fCategory").innerHTML = '<option value="All">All Categories</option>' + db.categories.map(function (c) { return '<option value="' + c.name + '">' + c.name + '</option>'; }).join("");
+      document.getElementById("pfCompany").innerHTML = db.companies.map(function (c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join("");
+      syncCompanyCategories();
+    }
+
+    function clearFilters() {
+      document.getElementById("fCompany").value = "All";
+      document.getElementById("fCategory").value = "All";
+      document.getElementById("fStatus").value = "All";
+      renderPolicies();
+    }
+
+    function getFiltered(db) {
+      var fc = document.getElementById("fCompany").value;
+      var fcat = document.getElementById("fCategory").value;
+      var fst = document.getElementById("fStatus").value;
+      return db.policies.filter(function (p) {
+        if (fc !== "All" && p.companyId !== fc) return false;
+        if (fcat !== "All" && p.category !== fcat) return false;
+        if (fst !== "All" && p.status !== fst) return false;
+        return true;
+      });
+    }
+
+    function renderPolicies() {
+      var db = PK.store.loadDB();
+      var list = getFiltered(db);
+      document.getElementById("policiesBody").innerHTML = list.map(function (p) {
+        var comp = PK.store.getCompany(db, p.companyId);
+        var e = p.eligibility || {};
+        return (
+          '<tr>' +
+          '  <td><div class="fw-semibold">' + p.planName + '</div><div class="small text-muted">' + p.term + '</div></td>' +
+          '  <td>' + (comp ? comp.shortCode : p.companyId) + '</td>' +
+          '  <td><span class="badge bg-light text-dark border">' + p.category + '</span></td>' +
+          '  <td>' + PK.ui.formatINR(p.sumInsured) + '</td>' +
+          '  <td class="fw-semibold">' + PK.ui.formatINR(p.premium) + '</td>' +
+          '  <td>' + p.commissionRate + '%</td>' +
+          '  <td class="small">Age ' + (e.minAge || 18) + '-' + (e.maxAge || 65) + '<br>Min ₹' + Number(e.minIncome || 0).toLocaleString("en-IN") + '</td>' +
+          '  <td>' + PK.ui.statusBadge(p.status) + '</td>' +
+          '  <td class="text-end text-nowrap">' +
+          '    <button class="btn btn-sm btn-outline-secondary" onclick="viewPolicy(\'' + p.id + '\')" title="View"><i class="bi bi-eye"></i></button>' +
+          '    <button class="btn btn-sm btn-outline-primary" onclick="openPolicyForm(\'' + p.id + '\')" title="Edit"><i class="bi bi-pencil"></i></button>' +
+          '    <button class="btn btn-sm btn-outline-info" onclick="duplicatePolicy(\'' + p.id + '\')" title="Duplicate"><i class="bi bi-copy"></i></button>' +
+          '    <button class="btn btn-sm btn-outline-' + (p.status === "Active" ? "warning" : "success") + '" onclick="togglePolicy(\'' + p.id + '\')">' + (p.status === "Active" ? "Disable" : "Enable") + '</button>' +
+          '  </td>' +
+          '</tr>'
+        );
+      }).join("");
+    }
+
+    function pickBrochure(el) {
+      if (el.files && el.files[0]) {
+        brochureFile = el.files[0].name;
+        document.getElementById("pfBrochureTxt").textContent = "Attached: " + brochureFile;
+      }
+    }
+
+    function openPolicyForm(id) {
+      var db = PK.store.loadDB();
+      var p = id ? PK.store.getPolicy(db, id) : null;
+      document.getElementById("pfTitle").textContent = p ? "Edit Policy" : "Add Policy";
+      document.getElementById("pfId").value = p ? p.id : "";
+      if (p) {
+        document.getElementById("pfCompany").value = p.companyId;
+        syncCompanyCategories(p.category);
+        document.getElementById("pfName").value = p.planName;
+        document.getElementById("pfCoverage").value = p.sumInsured;
+        document.getElementById("pfPremium").value = p.premium;
+        document.getElementById("pfTerm").value = p.term;
+        document.getElementById("pfComm").value = p.commissionRate;
+        document.getElementById("pfBenefits").value = p.benefits;
+        document.getElementById("pfExclusions").value = p.exclusions;
+        document.getElementById("pfTerms").value = p.terms;
+        brochureFile = p.brochure || "Brochure.pdf";
+        document.getElementById("pfBrochureTxt").textContent = brochureFile;
+        var el = p.eligibility || {};
+        document.getElementById("pfMinAge").value = el.minAge || 18;
+        document.getElementById("pfMaxAge").value = el.maxAge || 65;
+        document.getElementById("pfMinIncome").value = el.minIncome || 0;
+        document.getElementById("pfSmoker").checked = el.smokerAllowed !== false;
+        document.getElementById("pfPED").checked = el.preExistingAllowed !== false;
+      } else {
+        syncCompanyCategories();
+        document.getElementById("pfName").value = "";
+        document.getElementById("pfCoverage").value = 1000000;
+        document.getElementById("pfPremium").value = 12000;
+        document.getElementById("pfTerm").value = "1 Year";
+        document.getElementById("pfComm").value = 15;
+        document.getElementById("pfBenefits").value = "";
+        document.getElementById("pfExclusions").value = "";
+        document.getElementById("pfTerms").value = "";
+        brochureFile = "Policy_Brochure.pdf";
+        document.getElementById("pfBrochureTxt").textContent = brochureFile;
+      }
+      formModal.show();
+    }
+
+    function savePolicy(e) {
+      e.preventDefault();
+      var db = PK.store.loadDB();
+      var id = document.getElementById("pfId").value;
+      var payload = {
+        companyId: document.getElementById("pfCompany").value,
+        category: document.getElementById("pfCategory").value,
+        planName: document.getElementById("pfName").value.trim(),
+        sumInsured: Number(document.getElementById("pfCoverage").value),
+        premium: Number(document.getElementById("pfPremium").value),
+        term: document.getElementById("pfTerm").value.trim(),
+        commissionRate: Number(document.getElementById("pfComm").value),
+        benefits: document.getElementById("pfBenefits").value.trim(),
+        exclusions: document.getElementById("pfExclusions").value.trim(),
+        terms: document.getElementById("pfTerms").value.trim(),
+        brochure: brochureFile,
+        eligibility: {
+          minAge: Number(document.getElementById("pfMinAge").value),
+          maxAge: Number(document.getElementById("pfMaxAge").value),
+          minIncome: Number(document.getElementById("pfMinIncome").value),
+          smokerAllowed: document.getElementById("pfSmoker").checked,
+          preExistingAllowed: document.getElementById("pfPED").checked
+        }
+      };
+      if (id) {
+        Object.assign(PK.store.getPolicy(db, id), payload);
+      } else {
+        payload.id = "POL-" + (db.policies.length + 10);
+        payload.status = "Active";
+        db.policies.push(payload);
+      }
+      PK.store.saveDB(db);
+      formModal.hide();
+      renderPolicies();
+      PK.ui.toast("Policy saved!", "success");
+    }
+
+    function duplicatePolicy(id) {
+      var db = PK.store.loadDB();
+      var src = PK.store.getPolicy(db, id);
+      var copy = JSON.parse(JSON.stringify(src));
+      copy.id = "POL-" + (db.policies.length + 10);
+      copy.planName = src.planName + " (Copy)";
+      copy.status = "Inactive";
+      db.policies.push(copy);
+      PK.store.saveDB(db);
+      renderPolicies();
+      PK.ui.toast("Policy duplicated as Inactive draft!", "info");
+    }
+
+    function togglePolicy(id) {
+      var db = PK.store.loadDB();
+      var p = PK.store.getPolicy(db, id);
+      p.status = p.status === "Active" ? "Inactive" : "Active";
+      PK.store.saveDB(db);
+      renderPolicies();
+    }
+
+    function viewPolicy(id) {
+      var db = PK.store.loadDB();
+      var p = PK.store.getPolicy(db, id);
+      var comp = PK.store.getCompany(db, p.companyId);
+      document.getElementById("pvTitle").textContent = p.planName;
+      document.getElementById("pvBody").innerHTML =
+        '<p><strong>Company:</strong> ' + (comp ? comp.name : "") + ' | <strong>Category:</strong> ' + p.category + ' | <strong>Commission:</strong> ' + p.commissionRate + '%</p>' +
+        '<p><strong>Coverage:</strong> ' + PK.ui.formatINR(p.sumInsured) + ' | <strong>Premium:</strong> ' + PK.ui.formatINR(p.premium) + ' | <strong>Term:</strong> ' + p.term + '</p>' +
+        '<p><strong>Benefits:</strong> ' + p.benefits + '</p><p><strong>Exclusions:</strong> ' + p.exclusions + '</p><p><strong>Terms:</strong> ' + p.terms + '</p>' +
+        '<p><strong>Brochure:</strong> ' + p.brochure + '</p>';
+      viewModal.show();
+    }
+
+    function exportPoliciesCSV() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("policykart_policies.csv", ["ID", "Plan", "Company", "Category", "Coverage", "Premium", "Commission%", "Status"],
+        getFiltered(db).map(function (p) { return [p.id, p.planName, p.companyId, p.category, p.sumInsured, p.premium, p.commissionRate, p.status]; }));
+    }
+
+    if (ctx) { loadDropdowns(); renderPolicies(); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Agent Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+          <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted fw-semibold">Date Range:</label>
+            <select class="form-select form-select-sm" style="width:auto;" id="dRange" onchange="renderDashboard()">
+              <option value="all">All Time</option>
+              <option value="month">This Month (Dec 2026)</option>
+            </select>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="customers.html?add=1" class="btn btn-sm btn-outline-pk"><i class="bi bi-person-plus me-1"></i>Add Customer</a>
+            <a href="control-panel.html" class="btn btn-sm btn-pk"><i class="bi bi-link-45deg me-1"></i>New Policy Link</a>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4" id="agCardsRow"></div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-lg-6">
+            <div class="pk-card p-3 p-md-4 h-100">
+              <h6 class="fw-bold mb-3">Needs Action (Pending Applications &amp; Claims)</h6>
+              <div id="needsActionList"></div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="pk-card p-3 p-md-4 h-100">
+              <h6 class="fw-bold mb-3">Links Not Opened Yet (Follow Up)</h6>
+              <div id="unopenedLinksList"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pk-card p-3 p-md-4">
+          <h6 class="fw-bold mb-3">Sales &amp; Net Earnings Overview</h6>
+          <canvas id="agentChart" height="90"></canvas>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("agent", "dashboard", "Agent Dashboard");
+    var chartInst = null;
+
+    function renderDashboard() {
+      var db = PK.store.loadDB();
+      var agId = ctx.session.id;
+      var range = document.getElementById("dRange").value;
+      var inRange = function (d) { return range === "all" || (d && d.startsWith("2026-12")); };
+
+      var myCusts = db.customers.filter(function (c) { return c.agentIds && c.agentIds.indexOf(agId) !== -1; });
+      var myApps = db.applications.filter(function (a) { return a.agentId === agId && inRange(a.submittedAt); });
+      var pendingApps = myApps.filter(function (a) { return a.status === "Pending" || a.status === "Query"; });
+      var approvedApps = myApps.filter(function (a) { return a.status === "Approved"; });
+      var myPayTotal = db.payments.filter(function (p) { return p.agentId === agId && p.status === "Success" && p.type === "Policy Premium" && inRange(p.date); })
+        .reduce(function (s, p) { return s + Number(p.amount); }, 0);
+      var myClaims = db.claims.filter(function (c) { return c.agentId === agId && inRange(c.createdAt); });
+      var myLinks = db.links.filter(function (l) { return l.agentId === agId; });
+      var myEarn = db.commissions.filter(function (c) { return c.agentId === agId && inRange(c.date); })
+        .reduce(function (s, c) { return s + Number(c.netEarning); }, 0);
+
+      var cards = [
+        { t: "Customers", v: myCusts.length, i: "bi-people", bg: "bg-primary-subtle text-primary", href: "customers.html" },
+        { t: "Pending Review", v: pendingApps.length, i: "bi-hourglass-split", bg: "bg-warning-subtle text-warning-emphasis", href: "applications.html" },
+        { t: "Approved Policies", v: approvedApps.length, i: "bi-check2-circle", bg: "bg-success-subtle text-success", href: "applications.html" },
+        { t: "Payments Received", v: PK.ui.formatINR(myPayTotal), i: "bi-credit-card", bg: "bg-info-subtle text-info", href: "payments.html" },
+        { t: "Claims", v: myClaims.length, i: "bi-clipboard2-pulse", bg: "bg-danger-subtle text-danger", href: "claims.html" },
+        { t: "Links Sent", v: myLinks.length, i: "bi-link-45deg", bg: "bg-secondary-subtle text-secondary", href: "control-panel.html" },
+        { t: "Net Earnings", v: PK.ui.formatINR(myEarn), i: "bi-wallet2", bg: "bg-success-subtle text-success", href: "earnings.html" }
+      ];
+
+      document.getElementById("agCardsRow").innerHTML = cards.map(function (c) {
+        return (
+          '<div class="col-6 col-md-4 col-xl-3">' +
+          '  <div class="pk-card pk-stat-card p-3 d-flex align-items-center gap-3" onclick="window.location.href=\'' + c.href + '\'">' +
+          '    <div class="pk-stat-icon ' + c.bg + '"><i class="bi ' + c.i + '"></i></div>' +
+          '    <div><div class="small text-muted">' + c.t + '</div><div class="fs-5 fw-bold">' + c.v + '</div></div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }).join("");
+
+      // Needs Action
+      var actionsHtml = pendingApps.map(function (a) {
+        var cust = PK.store.getCustomer(db, a.customerId);
+        return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><strong>' + a.id + '</strong> — ' + (cust ? cust.name : a.customerId) + ' ' + PK.ui.statusBadge(a.status) + '<div class="small text-muted">' + PK.ui.formatINR(a.payableAmount) + ' &bull; ' + a.primaryCategory + '</div></div><a href="applications.html?review=' + a.id + '" class="btn btn-sm btn-pk">Review</a></div>';
+      }).join("");
+      var openClaims = myClaims.filter(function (c) { return c.status === "Pending" || c.status === "Query"; });
+      actionsHtml += openClaims.map(function (cl) {
+        return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><strong>' + cl.id + '</strong> — Claim ' + PK.ui.statusBadge(cl.status) + '<div class="small text-muted">' + cl.policyNumber + ' &bull; ' + PK.ui.formatINR(cl.claimedAmount) + '</div></div><a href="claims.html" class="btn btn-sm btn-outline-pk">Review Claim</a></div>';
+      }).join("");
+      document.getElementById("needsActionList").innerHTML = actionsHtml || '<div class="text-muted small py-3">All caught up! No pending reviews.</div>';
+
+      // Unopened Links
+      var unopened = myLinks.filter(function (l) { return !l.opened && l.status === "Active"; });
+      document.getElementById("unopenedLinksList").innerHTML = unopened.length ? unopened.map(function (l) {
+        var c = PK.store.getCustomer(db, l.customerId);
+        return (
+          '<div class="d-flex justify-content-between align-items-center py-2 border-bottom">' +
+          '  <div><strong>' + (c ? c.name : l.customerId) + '</strong><div class="small text-muted">Token: <code>' + l.token + '</code> &bull; Sent ' + l.createdAt + '</div></div>' +
+          '  <button class="btn btn-sm btn-success" onclick="sendWhatsAppReminder(\'' + l.token + '\')"><i class="bi bi-whatsapp me-1"></i>Send Reminder</button>' +
+          '</div>'
+        );
+      }).join("") : '<div class="text-muted small py-3">All active links have been opened by customers!</div>';
+
+      if (typeof Chart !== "undefined") {
+        if (chartInst) chartInst.destroy();
+        chartInst = new Chart(document.getElementById("agentChart"), {
+          type: "bar",
+          data: {
+            labels: ["Links Sent", "Apps Submitted", "Approved Policies", "Claims"],
+            datasets: [{ label: "Count", data: [myLinks.length, myApps.length, approvedApps.length, myClaims.length], backgroundColor: ["#6366f1", "#f59e0b", "#0f766e", "#ef4444"], borderRadius: 6 }]
+          },
+          options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+      }
+    }
+
+    function sendWhatsAppReminder(token) {
+      PK.ui.toast("WhatsApp follow-up reminder queued for " + token + "!", "success");
+    }
+
+    if (ctx) renderDashboard();
+  </script>
+</body>
+</html>

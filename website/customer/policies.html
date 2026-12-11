@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Customer Policies</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <ul class="nav nav-pills mb-0" id="polTabs">
+            <li class="nav-item"><button class="nav-link active" onclick="setTab('Active', this)">Active Policies</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setTab('Recommended', this)">Recommended by Agents</button></li>
+            <li class="nav-item"><button class="nav-link" onclick="setTab('Expired', this)">Expired</button></li>
+          </ul>
+          <button class="btn btn-sm btn-outline-pk d-none" id="custCompareBtn" onclick="openCompareRecommended()">
+            <i class="bi bi-layout-split me-1"></i>Compare All Recommended
+          </button>
+        </div>
+        <div class="row g-3" id="polGrid"></div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal fade" id="pdModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="pdTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="pdBody"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("customer", "policies", "My Policies & Offers");
+    var activeTab = "Active";
+    var modal = new bootstrap.Modal(document.getElementById("pdModal"));
+
+    function setTab(t, btn) {
+      activeTab = t;
+      document.querySelectorAll("#polTabs .nav-link").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      render();
+    }
+
+    function render() {
+      var db = PK.store.loadDB();
+      var cid = ctx.session.id;
+      var grid = document.getElementById("polGrid");
+      document.getElementById("custCompareBtn").classList.toggle("d-none", activeTab !== "Recommended");
+
+      if (activeTab === "Recommended") {
+        var links = db.links.filter(function (l) { return l.customerId === cid && l.status === "Active"; });
+        grid.innerHTML = links.length ? links.map(function (l) {
+          var ag = PK.store.getAgent(db, l.agentId);
+          var pols = l.policyIds.map(function (pid) { var p = PK.store.getPolicy(db, pid); return p ? p.planName : pid; }).join(", ");
+          return (
+            '<div class="col-md-6"><div class="pk-card p-4 h-100 d-flex flex-column justify-content-between">' +
+            '  <div><div class="d-flex justify-content-between mb-2"><span class="badge bg-info-subtle text-info-emphasis">Recommended Offer</span><small class="text-muted">Expires ' + l.expiresAt + '</small></div>' +
+            '  <h6 class="fw-bold">' + pols + '</h6>' +
+            '  <p class="small text-muted">Shared by <strong>' + (ag ? ag.name : l.agentId) + '</strong></p>' +
+            '  <p class="small">' + l.message + '</p></div>' +
+            '  <a href="../policy-link.html?token=' + l.token + '" class="btn btn-pk w-100"><i class="bi bi-box-arrow-up-right me-1"></i>Open Personalized Link &amp; Apply</a>' +
+            '</div></div>'
+          );
+        }).join("") : '<div class="col-12"><div class="pk-card p-4 text-center text-muted">No active recommended policy links.</div></div>';
+        return;
+      }
+
+      var today = PK.store.todayStr();
+      var owned = db.applications.filter(function (a) {
+        if (a.customerId !== cid || a.status !== "Approved") return false;
+        var isExp = a.validTill && a.validTill < today;
+        return activeTab === "Expired" ? isExp : !isExp;
+      });
+
+      grid.innerHTML = owned.length ? owned.map(function (a) {
+        var ag = PK.store.getAgent(db, a.agentId);
+        var pols = a.policyIds.map(function (pid) { return PK.store.getPolicy(db, pid); }).filter(Boolean);
+        var p = pols[0] || {};
+        return (
+          '<div class="col-md-6"><div class="pk-card p-4 h-100 d-flex flex-column justify-content-between">' +
+          '  <div>' +
+          '    <div class="d-flex justify-content-between mb-2"><span class="badge bg-success-subtle text-success">' + a.primaryCategory + '</span><code>' + a.policyNumber + '</code></div>' +
+          '    <h5 class="fw-bold">' + pols.map(function (x) { return x.planName; }).join(", ") + '</h5>' +
+          '    <div class="small text-muted mb-3">Sold by Agent: <strong>' + (ag ? ag.name : "") + '</strong></div>' +
+          '    <div class="row g-2 bg-light rounded p-2 mb-3 small">' +
+          '      <div class="col-4"><div class="text-muted">Coverage</div><strong>' + PK.ui.formatINR(p.sumInsured) + '</strong></div>' +
+          '      <div class="col-4"><div class="text-muted">Premium</div><strong>' + PK.ui.formatINR(a.premiumTotal) + '</strong></div>' +
+          '      <div class="col-4"><div class="text-muted">Validity</div><strong>' + a.validTill + '</strong></div>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="d-flex gap-2 flex-wrap">' +
+          '    <button class="btn btn-sm btn-outline-pk" onclick="viewDetail(\'' + a.id + '\')">View Details</button>' +
+          '    <button class="btn btn-sm btn-outline-secondary" onclick="downloadPolDoc(\'' + a.id + '\')"><i class="bi bi-file-earmark-pdf me-1"></i>Policy PDF</button>' +
+          (activeTab === "Active" ? '<a href="claims.html?policy=' + a.policyNumber + '" class="btn btn-sm btn-danger ms-auto">Raise Claim</a>' : '') +
+          '  </div>' +
+          '</div></div>'
+        );
+      }).join("") : '<div class="col-12"><div class="pk-card p-4 text-center text-muted">No ' + activeTab.toLowerCase() + ' policies.</div></div>';
+    }
+
+    function viewDetail(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      var pols = a.policyIds.map(function (pid) { return PK.store.getPolicy(db, pid); }).filter(Boolean);
+      document.getElementById("pdTitle").textContent = a.policyNumber;
+      document.getElementById("pdBody").innerHTML = pols.map(function (p) {
+        return '<h6>' + p.planName + '</h6><p class="small"><strong>Coverage:</strong> ' + PK.ui.formatINR(p.sumInsured) + ' | <strong>Term:</strong> ' + p.term + '</p><p class="small"><strong>Benefits:</strong> ' + p.benefits + '</p><p class="small"><strong>Exclusions:</strong> ' + p.exclusions + '</p><hr>';
+      }).join("");
+      modal.show();
+    }
+
+    function downloadPolDoc(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      var pols = a.policyIds.map(function (pid) { return PK.store.getPolicy(db, pid); }).filter(Boolean);
+      PK.ui.openDocumentModal("Policy Certificate — " + a.policyNumber,
+        '<div class="border p-4 rounded">' +
+        '  <h3 class="fw-bold text-success">PolicyKart Policy Certificate</h3><hr>' +
+        '  <p><strong>Policy Number:</strong> ' + a.policyNumber + '</p>' +
+        '  <p><strong>Insured:</strong> ' + ctx.session.name + ' (' + ctx.session.id + ')</p>' +
+        '  <p><strong>Plan(s):</strong> ' + pols.map(function (p) { return p.planName; }).join(", ") + '</p>' +
+        '  <p><strong>Validity:</strong> ' + a.validFrom + ' to ' + a.validTill + '</p>' +
+        '  <p><strong>Total Paid:</strong> ' + PK.ui.formatINR(a.payableAmount) + '</p>' +
+        '</div>'
+      );
+    }
+
+    function openCompareRecommended() {
+      var db = PK.store.loadDB();
+      var cid = ctx.session.id;
+      var links = db.links.filter(function (l) { return l.customerId === cid && l.status === "Active"; });
+      var polMap = {};
+      links.forEach(function (l) {
+        l.policyIds.forEach(function (pid) {
+          var p = PK.store.getPolicy(db, pid);
+          if (p) polMap[pid] = p;
+        });
+      });
+      var policies = Object.keys(polMap).map(function (k) { return polMap[k]; });
+      if (!policies.length) { PK.ui.toast("No recommended policies to compare.", "info"); return; }
+
+      var ths = policies.map(function (p) {
+        var comp = PK.store.getCompany(db, p.companyId);
+        return '<th style="min-width:200px;"><div class="fw-bold">' + p.planName + '</div><div class="small text-muted fw-normal">' + (comp ? comp.name : "") + '</div></th>';
+      }).join("");
+      var row = function (label, fn) {
+        return '<tr><td class="fw-semibold bg-light text-nowrap">' + label + '</td>' + policies.map(function (p) { return '<td class="small">' + fn(p) + '</td>'; }).join("") + '</tr>';
+      };
+      document.getElementById("pdTitle").textContent = "Compare Recommended Policies Side-by-Side";
+      document.getElementById("pdBody").innerHTML =
+        '<div class="table-responsive"><table class="table table-bordered align-middle mb-0">' +
+        '<thead><tr><th class="bg-light">Feature</th>' + ths + '</tr></thead><tbody>' +
+        row("Category", function (p) { return '<span class="badge bg-success-subtle text-success">' + p.category + '</span>'; }) +
+        row("Sum Insured", function (p) { return '<strong>' + PK.ui.formatINR(p.sumInsured) + '</strong>'; }) +
+        row("Annual Premium", function (p) { return '<strong class="text-teal">' + PK.ui.formatINR(p.premium) + '</strong>'; }) +
+        row("Monthly Equivalent", function (p) { return PK.ui.formatINR(PK.store.getInstallmentPremium(p.premium, "Monthly")) + ' / mo'; }) +
+        row("Term", function (p) { return p.term; }) +
+        row("Benefits", function (p) { return p.benefits; }) +
+        row("Exclusions", function (p) { return p.exclusions; }) +
+        '</tbody></table></div>';
+      modal.show();
+    }
+
+    if (ctx) render();
+  </script>
+</body>
+</html>
