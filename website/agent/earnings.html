@@ -59,7 +59,15 @@
       var net = mine.reduce(function (s, c) { return s + Number(c.netEarning); }, 0);
       var mo = mine.filter(function (c) { return c.date.startsWith("2026-12"); }).reduce(function (s, c) { return s + Number(c.netEarning); }, 0);
       var pendingApps = db.applications.filter(function (a) { return a.agentId === ctx.session.id && a.status === "Pending"; });
-      var pendEst = pendingApps.reduce(function (s, a) { return s + (a.premiumTotal * 0.12); }, 0);
+      var pendEst = pendingApps.reduce(function (s, a) {
+        var freq = a.paymentFrequency || "Annual";
+        return s + (a.policyIds || []).reduce(function (ps, pid) {
+          var pol = PK.store.getPolicy(db, pid);
+          if (!pol) return ps;
+          var paidBase = PK.store.getInstallmentPremium(pol.premium, freq);
+          return ps + PK.store.calculateCommissionBreakdown(db, paidBase, pol.commissionRate).netEarning;
+        }, 0);
+      }, 0);
 
       document.getElementById("earnCards").innerHTML = [
         { l: "Total Net Earnings", v: PK.ui.formatINR(net), c: "text-success" },

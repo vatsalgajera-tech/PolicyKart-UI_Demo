@@ -207,14 +207,19 @@
         var isExpired = l.status === "Expired" || l.expiresAt < PK.store.todayStr();
         var actionsHtml = "";
         if (isRevoked) {
-          actionsHtml = '<span class="small text-muted fst-italic">Link revoked — actions disabled</span>';
+          actionsHtml =
+            '<span class="small text-muted fst-italic me-2">Revoked</span>' +
+            '<button class="btn btn-xs btn-sm btn-outline-success" onclick="restoreLink(\'' + l.token + '\')">Restore Link</button>';
         } else if (isExpired) {
-          actionsHtml = '<button class="btn btn-xs btn-sm btn-outline-primary" onclick="extendLink(\'' + l.token + '\')">Extend Expiry</button>';
+          actionsHtml =
+            '<button class="btn btn-xs btn-sm btn-outline-primary" onclick="extendLink(\'' + l.token + '\')">Extend Expiry</button>' +
+            '<button class="btn btn-xs btn-sm btn-outline-pk" onclick="regenerateLink(\'' + l.token + '\')">Regenerate</button>';
         } else {
           actionsHtml =
             '    <a href="../policy-link.html?token=' + l.token + '" target="_blank" class="btn btn-xs btn-sm btn-outline-dark">Preview</a>' +
             '    <button class="btn btn-xs btn-sm btn-outline-success" onclick="PK.ui.toast(\'Reminder resent for ' + l.token + '\',\'success\')">Resend/Remind</button>' +
             '    <button class="btn btn-xs btn-sm btn-outline-primary" onclick="extendLink(\'' + l.token + '\')">Extend Expiry</button>' +
+            '    <button class="btn btn-xs btn-sm btn-outline-pk" onclick="regenerateLink(\'' + l.token + '\')">Regenerate</button>' +
             '    <button class="btn btn-xs btn-sm btn-outline-danger" onclick="revokeLink(\'' + l.token + '\')">Revoke</button>';
         }
         return (
@@ -242,6 +247,54 @@
       PK.store.saveDB(db);
       renderHistory();
       PK.ui.toast("Expiry extended by 7 days to " + l.expiresAt, "info");
+    }
+
+    function regenerateLink(oldToken) {
+      var db = PK.store.loadDB();
+      var old = db.links.find(function (x) { return x.token === oldToken; });
+      if (!old || old.status === "Revoked") return;
+      var cust = PK.store.getCustomer(db, old.customerId);
+      var prefix = cust ? cust.name.split(" ")[0].toUpperCase().slice(0, 5) : "CUST";
+      var newToken = "PK-LNK-" + prefix + Math.floor(10 + Math.random() * 89);
+      var exp = new Date();
+      exp.setDate(exp.getDate() + 14);
+      db.links.unshift({
+        token: newToken,
+        agentId: ctx.session.id,
+        customerId: old.customerId,
+        policyIds: old.policyIds.slice(),
+        message: old.message,
+        createdAt: PK.store.nowStr(),
+        expiresAt: exp.toISOString().slice(0, 10),
+        opened: false,
+        openedAt: null,
+        status: "Active"
+      });
+      PK.store.addLog(db, ctx.session.name, "Regenerated policy link " + newToken + " from " + oldToken);
+      PK.store.saveDB(db);
+      lastToken = newToken;
+      var relUrl = "../policy-link.html?token=" + newToken;
+      document.getElementById("genUrlInput").value = new URL(relUrl, window.location.href).href;
+      document.getElementById("previewLinkBtn").href = relUrl;
+      document.getElementById("genResultBox").classList.remove("d-none");
+      renderHistory();
+      PK.ui.toast("New customer link regenerated (" + newToken + ")!", "success");
+    }
+
+    function restoreLink(token) {
+      var db = PK.store.loadDB();
+      var l = db.links.find(function (x) { return x.token === token; });
+      if (!l) return;
+      l.status = "Active";
+      if (!l.expiresAt || l.expiresAt < PK.store.todayStr()) {
+        var d = new Date();
+        d.setDate(d.getDate() + 14);
+        l.expiresAt = d.toISOString().slice(0, 10);
+      }
+      PK.store.addLog(db, ctx.session.name, "Restored revoked policy link " + token);
+      PK.store.saveDB(db);
+      renderHistory();
+      PK.ui.toast("Link " + token + " restored to Active!", "success");
     }
 
     function revokeLink(token) {

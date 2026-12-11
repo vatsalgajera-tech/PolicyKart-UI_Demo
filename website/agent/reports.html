@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Agent Reports &amp; Exports</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="pk-card p-3 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-0">Agent Reports Center</h5>
+            <div class="small text-muted">Download CSV reports and printable payment receipts for your authorized
+              customers, companies, policies, and earnings.</div>
+          </div>
+          <button class="btn btn-sm btn-pk" onclick="downloadAllAgentReports()"><i
+              class="bi bi-cloud-download me-1"></i>Download All My CSVs</button>
+        </div>
+
+        <div class="row g-3 mb-4" id="agReportCardsGrid"></div>
+
+        <div class="pk-card overflow-hidden">
+          <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="fw-bold mb-0"><i class="bi bi-receipt me-2 text-teal"></i>My Customer Payment Receipts (Printable
+              PDF)</h6>
+            <button class="btn btn-sm btn-outline-secondary" onclick="exportMyPayments()"><i
+                class="bi bi-download me-1"></i>Export Payments CSV</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Receipt No</th>
+                  <th>Customer</th>
+                  <th>App ID</th>
+                  <th>Method</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                  <th class="text-end">Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="agReceiptsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("agent", "reports", "My Reports & Downloads");
+
+    function getAuthorizedData(db) {
+      var agId = ctx.session.id;
+      var ag = PK.store.getAgent(db, agId);
+      var appCompIds = PK.store.getApprovedCompanyIdsForAgent(ag);
+      return {
+        agent: ag,
+        companies: (ag && ag.companies ? ag.companies : []).map(function (ac) {
+          var c = PK.store.getCompany(db, ac.companyId);
+          return { company: c, agentCode: ac.agentCode, status: ac.status };
+        }),
+        policies: db.policies.filter(function (p) { return p.status === "Active" && appCompIds.indexOf(p.companyId) !== -1; }),
+        customers: db.customers.filter(function (c) { return c.agentIds && c.agentIds.indexOf(agId) !== -1; }),
+        applications: db.applications.filter(function (a) { return a.agentId === agId; }),
+        payments: db.payments.filter(function (p) { return p.agentId === agId && p.type === "Policy Premium"; }),
+        claims: db.claims.filter(function (c) { return c.agentId === agId; }),
+        commissions: db.commissions.filter(function (c) { return c.agentId === agId; })
+      };
+    }
+
+    function renderReports() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      var cards = [
+        { title: "My Companies", count: data.companies.length, desc: "Your selected insurance companies, agent codes & approval status.", icon: "bi-building-check", fn: "exportMyCompanies()" },
+        { title: "Authorized Policies", count: data.policies.length, desc: "Active policies from your approved companies with commission rates.", icon: "bi-shield-check", fn: "exportMyPolicies()" },
+        { title: "My Customers", count: data.customers.length, desc: "Your customer roster, contact details, income & pipeline status.", icon: "bi-people", fn: "exportMyCustomers()" },
+        { title: "My Applications", count: data.applications.length, desc: "Applications submitted under your links with policy numbers.", icon: "bi-file-earmark-check", fn: "exportMyApplications()" },
+        { title: "My Payments", count: data.payments.length, desc: "Customer premium payments & gateway transaction records.", icon: "bi-credit-card", fn: "exportMyPayments()" },
+        { title: "My Claims", count: data.claims.length, desc: "Claims raised on your issued policies with approved amounts.", icon: "bi-clipboard2-pulse", fn: "exportMyClaims()" },
+        { title: "My Earnings", count: data.commissions.length, desc: "Commission breakdown with platform charge, GST, TDS & net.", icon: "bi-wallet2", fn: "exportMyEarnings()" }
+      ];
+
+      document.getElementById("agReportCardsGrid").innerHTML = cards.map(function (r) {
+        return (
+          '<div class="col-md-6 col-xl-3">' +
+          '  <div class="pk-card p-3 h-100 d-flex flex-column justify-content-between">' +
+          '    <div>' +
+          '      <div class="d-flex justify-content-between align-items-center mb-2">' +
+          '        <span class="pk-stat-icon bg-success-subtle text-success"><i class="bi ' + r.icon + '"></i></span>' +
+          '        <span class="badge bg-light text-dark border">' + r.count + ' records</span>' +
+          '      </div>' +
+          '      <h6 class="fw-bold mb-1">' + r.title + '</h6>' +
+          '      <p class="small text-muted mb-3">' + r.desc + '</p>' +
+          '    </div>' +
+          '    <button class="btn btn-sm btn-outline-pk w-100" onclick="' + r.fn + '"><i class="bi bi-download me-1"></i>Download CSV</button>' +
+          '  </div>' +
+          '</div>'
+        );
+      }).join("");
+
+      document.getElementById("agReceiptsBody").innerHTML = data.payments.length ? data.payments.map(function (p) {
+        var c = PK.store.getCustomer(db, p.customerId);
+        return (
+          '<tr>' +
+          '  <td><code>' + p.receiptNo + '</code><div class="small text-muted">' + p.gatewayTxnId + '</div></td>' +
+          '  <td>' + (c ? c.name : p.customerId) + '</td>' +
+          '  <td class="small">' + (p.applicationId || "—") + '</td>' +
+          '  <td class="small">' + p.method + '</td>' +
+          '  <td class="fw-semibold">' + PK.ui.formatINR(p.amount) + '</td>' +
+          '  <td>' + PK.ui.statusBadge(p.status) + '</td>' +
+          '  <td class="small">' + p.date + '</td>' +
+          '  <td class="text-end"><button class="btn btn-sm btn-outline-pk" onclick="viewReceipt(\'' + p.id + '\')"><i class="bi bi-printer me-1"></i>Receipt / PDF</button></td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="8" class="text-center text-muted py-4">No payment receipts found.</td></tr>';
+    }
+
+    function exportMyCompanies() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      PK.store.exportCSV("agent_companies_report.csv", ["Company", "Short Code", "Agent Code", "Status"],
+        data.companies.map(function (x) { return [x.company ? x.company.name : "", x.company ? x.company.shortCode : "", x.agentCode, x.status]; }));
+      PK.ui.toast("My Companies report downloaded!", "success");
+    }
+
+    function exportMyPolicies() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      PK.store.exportCSV("agent_policies_report.csv", ["ID", "Plan Name", "Company", "Category", "Sum Insured", "Premium", "Term", "Commission %"],
+        data.policies.map(function (p) { var c = PK.store.getCompany(db, p.companyId); return [p.id, p.planName, c ? c.name : p.companyId, p.category, p.sumInsured, p.premium, p.term, p.commissionRate]; }));
+      PK.ui.toast("Authorized Policies report downloaded!", "success");
+    }
+
+    function exportMyCustomers() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      var agId = ctx.session.id;
+      PK.store.exportCSV("agent_customers_report.csv", ["ID", "Name", "Mobile", "Email", "City", "Age", "Income", "Required Types", "Status"],
+        data.customers.map(function (c) { return [c.id, c.name, c.mobile, c.email, c.city, c.age, c.annualIncome, (c.requiredTypes || []).join("|"), (c.agentStatuses && c.agentStatuses[agId]) || "New"]; }));
+      PK.ui.toast("My Customers report downloaded!", "success");
+    }
+
+    function exportMyApplications() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      PK.store.exportCSV("agent_applications_report.csv", ["App ID", "Customer", "Category", "Payable", "Payment Status", "Status", "Policy No", "Submitted"],
+        data.applications.map(function (a) { return [a.id, a.customerId, a.primaryCategory, a.payableAmount, a.paymentStatus, a.status, a.policyNumber, a.submittedAt]; }));
+      PK.ui.toast("My Applications report downloaded!", "success");
+    }
+
+    function exportMyPayments() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      PK.store.exportCSV("agent_payments_report.csv", ["Receipt No", "Customer", "App ID", "Method", "Base", "Tax", "Total", "Status", "Date"],
+        data.payments.map(function (p) { return [p.receiptNo, p.customerId, p.applicationId || "", p.method, p.baseAmount, p.taxAmount, p.amount, p.status, p.date]; }));
+      PK.ui.toast("My Payments report downloaded!", "success");
+    }
+
+    function exportMyClaims() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      PK.store.exportCSV("agent_claims_report.csv", ["Claim ID", "Policy No", "Customer", "Incident Date", "Claimed", "Approved", "Status"],
+        data.claims.map(function (c) { return [c.id, c.policyNumber, c.customerId, c.incidentDate, c.claimedAmount, c.approvedAmount, c.status]; }));
+      PK.ui.toast("My Claims report downloaded!", "success");
+    }
+
+    function exportMyEarnings() {
+      var db = PK.store.loadDB();
+      var data = getAuthorizedData(db);
+      PK.store.exportCSV("agent_earnings_report.csv", ["Policy No", "Company", "Premium", "Rate %", "Gross", "Platform", "GST", "TDS", "Net Earning", "Date"],
+        data.commissions.map(function (c) { return [c.policyNumber, c.companyId, c.premium, c.commissionRate, c.grossCommission, c.platformCharge, c.gstAmount, c.tdsAmount, c.netEarning, c.date]; }));
+      PK.ui.toast("My Earnings report downloaded!", "success");
+    }
+
+    function downloadAllAgentReports() {
+      exportMyCompanies(); exportMyPolicies(); exportMyCustomers(); exportMyApplications();
+      exportMyPayments(); exportMyClaims(); exportMyEarnings();
+    }
+
+    function viewReceipt(id) {
+      var db = PK.store.loadDB();
+      var p = db.payments.find(function (x) { return x.id === id && x.agentId === ctx.session.id; });
+      if (!p) return;
+      var c = PK.store.getCustomer(db, p.customerId);
+      PK.ui.openDocumentModal("Payment Receipt — " + p.receiptNo,
+        '<div class="border p-4 rounded">' +
+        '  <div class="d-flex justify-content-between mb-3"><div><h4 class="fw-bold text-teal mb-0">PolicyKart</h4><small class="text-muted">Official Payment Receipt</small></div><div class="text-end"><strong>' + p.receiptNo + '</strong><br><small>' + p.date + '</small></div></div><hr>' +
+        '  <p><strong>Customer:</strong> ' + (c ? c.name + " (" + c.id + ")" : p.customerId) + '</p>' +
+        '  <p><strong>Application ID:</strong> ' + (p.applicationId || "—") + '</p>' +
+        '  <p><strong>Gateway Txn ID:</strong> ' + p.gatewayTxnId + ' (' + p.method + ')</p>' +
+        '  <table class="table table-sm mt-3"><tr><td>Base Premium</td><td class="text-end">' + PK.ui.formatINR(p.baseAmount) + '</td></tr><tr><td>GST</td><td class="text-end">' + PK.ui.formatINR(p.taxAmount) + '</td></tr><tr class="table-success fw-bold"><td>Total Paid</td><td class="text-end">' + PK.ui.formatINR(p.amount) + '</td></tr></table>' +
+        '</div>'
+      );
+    }
+
+    if (ctx) renderReports();
+  </script>
+</body>
+
+</html>

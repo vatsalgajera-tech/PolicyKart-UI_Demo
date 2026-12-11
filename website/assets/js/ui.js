@@ -61,7 +61,6 @@ window.PK = window.PK || {};
     admin: [
       { key: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "bi-speedometer2" },
       { key: "agents", label: "Agents", href: "agents.html", icon: "bi-person-badge" },
-      { key: "add-agent", label: "Add Agent [In-Person]", href: "add-agent.html", icon: "bi-person-plus" },
       { key: "companies", label: "Companies", href: "companies.html", icon: "bi-building" },
       { key: "policies", label: "Policies", href: "policies.html", icon: "bi-shield-check" },
       { key: "categories", label: "Categories", href: "categories.html", icon: "bi-tags" },
@@ -70,6 +69,7 @@ window.PK = window.PK || {};
       { key: "payments", label: "Payments", href: "payments.html", icon: "bi-credit-card" },
       { key: "claims", label: "Claims", href: "claims.html", icon: "bi-clipboard2-pulse" },
       { key: "revenue", label: "Revenue & Commissions", href: "revenue.html", icon: "bi-graph-up-arrow" },
+      { key: "reports", label: "Reports", href: "reports.html", icon: "bi-file-earmark-bar-graph" },
       { key: "profile", label: "Profile", href: "profile.html", icon: "bi-person-circle" }
     ],
     agent: [
@@ -82,6 +82,7 @@ window.PK = window.PK || {};
       { key: "payments", label: "Payments", href: "payments.html", icon: "bi-credit-card" },
       { key: "earnings", label: "Earnings", href: "earnings.html", icon: "bi-wallet2" },
       { key: "claims", label: "Claims", href: "claims.html", icon: "bi-clipboard2-pulse" },
+      { key: "reports", label: "Reports", href: "reports.html", icon: "bi-file-earmark-bar-graph" },
       { key: "profile", label: "Profile", href: "profile.html", icon: "bi-person-circle" }
     ],
     customer: [
@@ -90,6 +91,7 @@ window.PK = window.PK || {};
       { key: "policies", label: "Policies", href: "policies.html", icon: "bi-shield-check" },
       { key: "payments", label: "Payments", href: "payments.html", icon: "bi-credit-card" },
       { key: "claims", label: "Claims", href: "claims.html", icon: "bi-clipboard2-pulse" },
+      { key: "reports", label: "Reports", href: "reports.html", icon: "bi-file-earmark-bar-graph" },
       { key: "profile", label: "Profile", href: "profile.html", icon: "bi-person-circle" }
     ]
   };
@@ -158,6 +160,12 @@ window.PK = window.PK || {};
         return '<a href="' + item.href + '" class="pk-nav-link' + activeCls + '"><i class="bi ' + item.icon + '"></i><span>' + item.label + '</span>' + badge + '</a>';
       }).join("");
 
+      var todayStr = window.PK.store.todayStr();
+      var previewLink = (db.links || []).find(function (l) {
+        return l.status === "Active" && (!l.expiresAt || l.expiresAt >= todayStr);
+      });
+      var previewToken = previewLink ? previewLink.token : "PK-LNK-SNEHA01";
+
       sidebar.innerHTML =
         '<div class="pk-sidebar-header">' +
         '  <a href="../index.html" class="pk-brand-badge"><span class="pk-brand-icon"><i class="bi bi-shield-fill-check"></i></span><span>PolicyKart</span></a>' +
@@ -166,7 +174,7 @@ window.PK = window.PK || {};
         '<div class="pk-sidebar-nav">' +
         '  <div class="pk-nav-section">Workspace</div>' + navHtml +
         '  <div class="pk-nav-section mt-3">Customer Journey</div>' +
-        '  <a href="../policy-link.html?token=PK-LNK-SNEHA01" class="pk-nav-link text-teal"><i class="bi bi-link-45deg"></i><span>Preview Customer Link</span></a>' +
+        '  <a href="../policy-link.html?token=' + previewToken + '" class="pk-nav-link text-teal"><i class="bi bi-link-45deg"></i><span>Preview Customer Link</span></a>' +
         '</div>' +
         '<div class="p-3 border-top">' +
         '  <button class="btn btn-sm btn-outline-danger w-100 mb-2" onclick="PK.ui.logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>' +

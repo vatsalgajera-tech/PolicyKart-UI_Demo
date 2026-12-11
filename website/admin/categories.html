@@ -109,8 +109,22 @@
       var db = PK.store.loadDB();
       var c = db.categories.find(function (x) { return x.id === id; });
       c.status = c.status === "Active" ? "Inactive" : "Active";
+      var affected = 0;
+      if (c.status === "Inactive") {
+        db.policies.forEach(function (p) {
+          if (p.category === c.name && p.status !== "Inactive") {
+            p.status = "Inactive";
+            affected++;
+          }
+        });
+      }
       PK.store.saveDB(db);
       renderCats();
+      if (c.status === "Inactive") {
+        PK.ui.toast(c.name + " deactivated (" + affected + " policies marked Inactive).", "warning");
+      } else {
+        PK.ui.toast(c.name + " activated!", "success");
+      }
     }
 
     function deleteCat(id, usedCount) {

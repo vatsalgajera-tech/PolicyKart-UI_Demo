@@ -786,9 +786,9 @@ window.PK.seed = function () {
         commissionRate: 15,
         grossCommission: 1770,
         platformCharge: 88.5,
-        gstAmount: 318.6,
-        tdsAmount: 88.5,
-        netEarning: 1274.4,
+        gstAmount: 302.67,
+        tdsAmount: 84.08,
+        netEarning: 1294.75,
         status: "Credited",
         date: "2026-11-10"
       },
@@ -803,9 +803,9 @@ window.PK.seed = function () {
         commissionRate: 17,
         grossCommission: 3315,
         platformCharge: 165.75,
-        gstAmount: 596.7,
-        tdsAmount: 165.75,
-        netEarning: 2386.8,
+        gstAmount: 566.87,
+        tdsAmount: 157.46,
+        netEarning: 2424.92,
         status: "Credited",
         date: "2026-11-20"
       }

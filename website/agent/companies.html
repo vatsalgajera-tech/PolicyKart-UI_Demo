@@ -62,7 +62,11 @@
     function render() {
       var db = PK.store.loadDB();
       var ag = PK.store.getAgent(db, ctx.session.id);
-      var list = (ag.companies || []).filter(function (c) { return activeTab === "All" || c.status === activeTab; });
+      var list = (ag.companies || []).filter(function (c) {
+        var comp = PK.store.getCompany(db, c.companyId);
+        if (!comp || comp.status !== "Active") return false;
+        return activeTab === "All" || c.status === activeTab;
+      });
       document.getElementById("myCompGrid").innerHTML = list.length ? list.map(function (c) {
         var comp = PK.store.getCompany(db, c.companyId);
         var polCount = db.policies.filter(function (p) { return p.companyId === c.companyId && p.status === "Active"; }).length;

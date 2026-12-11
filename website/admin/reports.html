@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Admin Reports &amp; Exports</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="pk-card p-3 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-0">Platform Reports Center</h5>
+            <div class="small text-muted">Download authorized platform-wide CSV reports and printable payment receipts.</div>
+          </div>
+          <button class="btn btn-sm btn-pk" onclick="downloadAllReports()"><i class="bi bi-cloud-download me-1"></i>Download All CSVs</button>
+        </div>
+
+        <div class="row g-3 mb-4" id="reportCardsGrid"></div>
+
+        <div class="pk-card overflow-hidden">
+          <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="fw-bold mb-0"><i class="bi bi-receipt me-2 text-teal"></i>Payment Receipts (Printable PDF)</h6>
+            <button class="btn btn-sm btn-outline-secondary" onclick="exportPayments()"><i class="bi bi-download me-1"></i>Export Payments CSV</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>Receipt No</th><th>Type</th><th>Payer</th><th>Agent</th><th>Amount</th><th>Status</th><th>Date</th><th class="text-end">Receipt</th></tr>
+              </thead>
+              <tbody id="receiptsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("admin", "reports", "Reports & Downloads");
+
+    function renderReports() {
+      var db = PK.store.loadDB();
+      var reports = [
+        { title: "Agents Data", count: db.agents.length, desc: "All registered agents, license numbers, verification status & fees.", icon: "bi-person-badge", fn: "exportAgents()" },
+        { title: "Companies Data", count: db.companies.length, desc: "Insurance partner companies, short codes, types & contact details.", icon: "bi-building", fn: "exportCompanies()" },
+        { title: "Policies Catalogue", count: db.policies.length, desc: "All policies, coverage, premiums, terms, commission & eligibility.", icon: "bi-shield-check", fn: "exportPolicies()" },
+        { title: "Customers Data", count: db.customers.length, desc: "All customers across agents, demographics, income & required types.", icon: "bi-people", fn: "exportCustomers()" },
+        { title: "Applications Data", count: db.applications.length, desc: "Submitted & draft applications, payable totals, status & policy numbers.", icon: "bi-file-earmark-text", fn: "exportApplications()" },
+        { title: "Payments Data", count: db.payments.length, desc: "Premiums & agent registration fees with gateway transaction IDs.", icon: "bi-credit-card", fn: "exportPayments()" },
+        { title: "Claims Data", count: db.claims.length, desc: "All customer claims, claimed vs approved amounts & status.", icon: "bi-clipboard2-pulse", fn: "exportClaims()" },
+        { title: "Revenue & Commissions", count: db.commissions.length, desc: "Gross commission, platform charge, GST, TDS & net agent earnings.", icon: "bi-graph-up-arrow", fn: "exportCommissions()" }
+      ];
+
+      document.getElementById("reportCardsGrid").innerHTML = reports.map(function (r) {
+        return (
+          '<div class="col-md-6 col-xl-3">' +
+          '  <div class="pk-card p-3 h-100 d-flex flex-column justify-content-between">' +
+          '    <div>' +
+          '      <div class="d-flex justify-content-between align-items-center mb-2">' +
+          '        <span class="pk-stat-icon bg-success-subtle text-success"><i class="bi ' + r.icon + '"></i></span>' +
+          '        <span class="badge bg-light text-dark border">' + r.count + ' records</span>' +
+          '      </div>' +
+          '      <h6 class="fw-bold mb-1">' + r.title + '</h6>' +
+          '      <p class="small text-muted mb-3">' + r.desc + '</p>' +
+          '    </div>' +
+          '    <button class="btn btn-sm btn-outline-pk w-100" onclick="' + r.fn + '"><i class="bi bi-download me-1"></i>Download CSV</button>' +
+          '  </div>' +
+          '</div>'
+        );
+      }).join("");
+
+      document.getElementById("receiptsBody").innerHTML = db.payments.map(function (p) {
+        var c = p.customerId ? PK.store.getCustomer(db, p.customerId) : null;
+        var ag = PK.store.getAgent(db, p.agentId);
+        return (
+          '<tr>' +
+          '  <td><code>' + p.receiptNo + '</code><div class="small text-muted">' + p.gatewayTxnId + '</div></td>' +
+          '  <td class="small">' + p.type + '</td>' +
+          '  <td class="small">' + (c ? c.name : (ag ? ag.name + " (Agent)" : "—")) + '</td>' +
+          '  <td class="small">' + (ag ? ag.name : p.agentId) + '</td>' +
+          '  <td class="fw-semibold">' + PK.ui.formatINR(p.amount) + '</td>' +
+          '  <td>' + PK.ui.statusBadge(p.status) + '</td>' +
+          '  <td class="small">' + p.date + '</td>' +
+          '  <td class="text-end"><button class="btn btn-sm btn-outline-pk" onclick="viewReceipt(\'' + p.id + '\')"><i class="bi bi-printer me-1"></i>Receipt / PDF</button></td>' +
+          '</tr>'
+        );
+      }).join("");
+    }
+
+    function exportAgents() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_agents_report.csv", ["ID", "Name", "Email", "Mobile", "License", "Agency", "Status", "Fee Paid", "Joined"],
+        db.agents.map(function (a) { return [a.id, a.name, a.email, a.mobile, a.licenseNumber, a.agencyName, a.status, a.feePaid ? "Yes" : "No", a.joinedAt]; }));
+      PK.ui.toast("Agents report downloaded!", "success");
+    }
+
+    function exportCompanies() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_companies_report.csv", ["ID", "Name", "Short Code", "Types", "Email", "Phone", "City", "Status"],
+        db.companies.map(function (c) { return [c.id, c.name, c.shortCode, (c.types || []).join("|"), c.contactEmail, c.contactPhone, c.city, c.status]; }));
+      PK.ui.toast("Companies report downloaded!", "success");
+    }
+
+    function exportPolicies() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_policies_report.csv", ["ID", "Plan Name", "Company", "Category", "Sum Insured", "Annual Premium", "Term", "Commission %", "Status"],
+        db.policies.map(function (p) { var c = PK.store.getCompany(db, p.companyId); return [p.id, p.planName, c ? c.name : p.companyId, p.category, p.sumInsured, p.premium, p.term, p.commissionRate, p.status]; }));
+      PK.ui.toast("Policies report downloaded!", "success");
+    }
+
+    function exportCustomers() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_customers_report.csv", ["ID", "Name", "Mobile", "Email", "City", "Age", "Annual Income", "Required Types", "Agents"],
+        db.customers.map(function (c) { return [c.id, c.name, c.mobile, c.email, c.city, c.age, c.annualIncome, (c.requiredTypes || []).join("|"), (c.agentIds || []).join("|")]; }));
+      PK.ui.toast("Customers report downloaded!", "success");
+    }
+
+    function exportApplications() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_applications_report.csv", ["App ID", "Customer", "Agent", "Category", "Payable", "Payment Status", "Status", "Policy No", "Submitted"],
+        db.applications.map(function (a) { return [a.id, a.customerId, a.agentId, a.primaryCategory, a.payableAmount, a.paymentStatus, a.status, a.policyNumber, a.submittedAt]; }));
+      PK.ui.toast("Applications report downloaded!", "success");
+    }
+
+    function exportPayments() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_payments_report.csv", ["ID", "Receipt No", "Type", "App ID", "Customer", "Agent", "Method", "Base", "Tax", "Total", "Status", "Date"],
+        db.payments.map(function (p) { return [p.id, p.receiptNo, p.type, p.applicationId || "", p.customerId || "", p.agentId, p.method, p.baseAmount, p.taxAmount, p.amount, p.status, p.date]; }));
+      PK.ui.toast("Payments report downloaded!", "success");
+    }
+
+    function exportClaims() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_claims_report.csv", ["Claim ID", "Policy No", "Customer", "Agent", "Incident Date", "Claimed", "Approved", "Status"],
+        db.claims.map(function (c) { return [c.id, c.policyNumber, c.customerId, c.agentId, c.incidentDate, c.claimedAmount, c.approvedAmount, c.status]; }));
+      PK.ui.toast("Claims report downloaded!", "success");
+    }
+
+    function exportCommissions() {
+      var db = PK.store.loadDB();
+      PK.store.exportCSV("admin_commissions_report.csv", ["ID", "Policy No", "Agent", "Company", "Premium", "Rate %", "Gross", "Platform", "GST", "TDS", "Net Earning", "Date"],
+        db.commissions.map(function (c) { return [c.id, c.policyNumber, c.agentId, c.companyId, c.premium, c.commissionRate, c.grossCommission, c.platformCharge, c.gstAmount, c.tdsAmount, c.netEarning, c.date]; }));
+      PK.ui.toast("Revenue & Commissions report downloaded!", "success");
+    }
+
+    function downloadAllReports() {
+      exportAgents(); exportCompanies(); exportPolicies(); exportCustomers();
+      exportApplications(); exportPayments(); exportClaims(); exportCommissions();
+    }
+
+    function viewReceipt(id) {
+      var db = PK.store.loadDB();
+      var p = db.payments.find(function (x) { return x.id === id; });
+      var c = p.customerId ? PK.store.getCustomer(db, p.customerId) : null;
+      var ag = PK.store.getAgent(db, p.agentId);
+      PK.ui.openDocumentModal("Payment Receipt — " + p.receiptNo,
+        '<div class="border p-4 rounded">' +
+        '  <div class="d-flex justify-content-between mb-3"><div><h4 class="fw-bold text-teal mb-0">PolicyKart</h4><small class="text-muted">Official Payment Receipt</small></div><div class="text-end"><strong>' + p.receiptNo + '</strong><br><small>' + p.date + '</small></div></div><hr>' +
+        '  <p><strong>Type:</strong> ' + p.type + ' | <strong>Status:</strong> ' + p.status + '</p>' +
+        '  <p><strong>Payer:</strong> ' + (c ? c.name + " (" + c.id + ")" : (ag ? ag.name + " (" + ag.id + ")" : "—")) + '</p>' +
+        '  <p><strong>Agent:</strong> ' + (ag ? ag.name + " (" + ag.id + ")" : "—") + '</p>' +
+        '  <p><strong>Gateway Txn ID:</strong> ' + p.gatewayTxnId + ' (' + p.method + ')</p>' +
+        '  <table class="table table-sm mt-3"><tr><td>Base Amount</td><td class="text-end">' + PK.ui.formatINR(p.baseAmount) + '</td></tr><tr><td>Tax / GST</td><td class="text-end">' + PK.ui.formatINR(p.taxAmount) + '</td></tr><tr class="table-success fw-bold"><td>Total Paid</td><td class="text-end">' + PK.ui.formatINR(p.amount) + '</td></tr></table>' +
+        '</div>'
+      );
+    }
+
+    if (ctx) renderReports();
+  </script>
+</body>
+</html>

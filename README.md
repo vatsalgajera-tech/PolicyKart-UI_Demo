@@ -2,7 +2,7 @@
 
 PolicyKart is a web-based, agent-centric insurance sales and management platform. It moves the agent-customer relationship from phone calls, WhatsApp messages and paper forms onto one digital system. Unlike marketplaces where customers browse and buy alone, PolicyKart keeps the agent in control: the agent adds customers, selects from the policies filtered for their eligibility, shares them as a personalized link, and manages the sale through to claims. Companies and policies are added by the admin.
 
-It covers the full insurance lifecycle (agent onboarding, policy catalogue management, eligibility-based policy filtering, link sharing, application and payment, agent approval, customer account creation, claims, and agent earnings) across four insurance types: **Life, Vehicle, Health**.
+It covers the full insurance lifecycle (agent onboarding, policy catalogue management, eligibility-based policy filtering, link sharing, application and payment, agent approval, customer account creation, claims, and agent earnings) across three insurance types: **Life, Vehicle, Health**.
 
 ---
 
@@ -29,7 +29,7 @@ The agent adds each customer's basic details and insurance need, collected onlin
 2. Selects a policy and fills in the application.
 3. Uploads the required documents.
 4. Pays online.
-5. Receives login credentials after a successful payment (a customer who already has an account keeps the same login).
+5. Sets a personal password right after a successful payment (or keeps their existing login if they already have an account).
 
 The agent then reviews the application and approves it, rejects it, or raises a query. The customer uses one dashboard to track applications, payments, claims and policies from all agents. The agent earns commission on each approved policy.
 
@@ -55,7 +55,7 @@ PolicyKart is a web portal with **three connected parts**:
 
 | Who | How they earn |
 | --- | --- |
-| **Agent** | Commission on each policy sold. The rate is set on the policy; the platform charge, GST and TDS are deducted and the rest is the agent's earning. |
+| **Agent** | Commission on each policy sold. Gross commission = `Premium × Commission Rate %`. First, the **Platform Charge** is deducted from gross commission; then **GST** and **TDS** are deducted from the remaining amount (`Gross - Platform Charge`), and the rest is the agent's net earning. |
 | **PolicyKart** | Registration fee from each agent (one time charge) and a platform charge on each policy sold. |
 
 ---
@@ -95,7 +95,7 @@ The Insurance Agent is responsible for managing customers, assisting them with e
 
 The Customer is responsible for exploring insurance recommendations, submitting applications, and managing policy-related activities.
 
-- **Account Management:** Receive login credentials after a successful payment and manage personal information.
+- **Account Management:** Set a personal password immediately after a successful payment (or update a temporary password on first login) and manage personal information.
 - **Policy Recommendations:** Receive and review personalized insurance recommendations.
 - **Policy Application:** Apply for suitable insurance policies.
 - **Document Submission:** Upload required documents for policy verification and processing.
@@ -197,10 +197,10 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 
 | ID | User Story |
 | --- | --- |
-| ACC-1 | As a **System**, I want to auto-generate a customer ID and a random password after a successful payment so that the customer can access their dashboard. |
-| ACC-2 | As a **Customer**, I want to receive my credentials via SMS/email so that I can log in. |
-| ACC-3 | As a **Customer**, I want to be forced to change my password on first login so that my account is secure. |
-| ACC-4 | As a **System**, if the customer's mobile number already has an account, I want to add the new application to that account and send an update instead of creating new credentials. |
+| ACC-1 | As a **System**, I want to assign a customer ID and redirect a new customer to the password creation screen immediately after a successful payment so that they can set their own password and access their dashboard. |
+| ACC-2 | As a **Customer**, I want to set my personal password right after payment (with my email/Customer ID as username) and receive confirmation via SMS/email so that I can log in anytime. |
+| ACC-3 | As a **Customer**, if my account is provisioned with a temporary password instead of immediate setup, I want to be forced to change it on first login so that my account is secure. |
+| ACC-4 | As a **System**, if the customer's mobile number already has an account with a password, I want to add the new application to that account and keep their existing login instead of creating new credentials. |
 
 ### 5.11 Customer Dashboard
 
@@ -241,7 +241,7 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 | ID | Requirement |
 | --- | --- |
 | NFR-1 | All traffic between users and the system must use HTTPS. |
-| NFR-2 | Passwords must be stored hashed, never in plain text. Auto-generated customer passwords must be random, and the customer must change them on first login. |
+| NFR-2 | Passwords must be stored hashed, never in plain text. New customers set their own password immediately after successful payment; any temporary/auto-generated password must be random and forced to change on first login. |
 | NFR-3 | Access must be role-based. An agent sees only their own customers, applications and earnings, a customer sees only their own data, and only the admin sees all agents, customers and revenue. |
 | NFR-4 | Policy links must use unguessable unique tokens and stop working when they expire or are revoked. |
 | NFR-5 | Uploaded documents must be limited to PDF, JPG and PNG with a maximum file size, and must be accessible only to the customer, the agent handling the application, and the admin. |
@@ -277,13 +277,22 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 
 | ID | Requirement |
 | --- | --- |
-| NFR-22 | The system must handle growth in agents, customers, policies and applications without redesign. |
-| NFR-23 | Commission rates, eligibility rules, platform charge, GST and TDS rates must be configurable by the admin without code changes. |
-| NFR-24 | Every approval, rejection, query, status change and commission calculation must be logged with the user and the time (audit trail). |
+| NFR-18 | The system must handle growth in agents, customers, policies and applications without redesign. |
+| NFR-19 | Commission rates, eligibility rules, platform charge, GST and TDS rates must be configurable by the admin without code changes. |
+| NFR-20 | Every approval, rejection, query, status change and commission calculation must be logged with the user and the time (audit trail). |
 
 # 7. Diagrams
 
-### in this folder refer this.
+### 7.1 Workflow Diagram
+
+policykart_end_to_end_flow_v10.png
+
+### 7.2 System Architecture Diagram
+
+policykart_system_architecture_v3.png
+
+### 7.3 ER Diagram
+
 ---
 
 # 8. Web Application Pages
@@ -292,7 +301,7 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 
 | Page | What the page does | Functionality | Buttons and what each does |
 | --- | --- | --- | --- |
-| 1. Login | Lets Admins, verified Agents and Customers sign in | Role tabs; ID/email and password check; blocks Pending, Rejected and Suspended agents with a message; forces a password change on a customer's first login; forgot-password | **Role tabs**: choose Admin/Agent/Customer
+| 1. Login | Lets Admins, verified Agents and Customers sign in | Role tabs; ID/email and password check; blocks Pending, Rejected and Suspended agents with a message; forces a password change on first login for temporary-password customer accounts; forgot-password | **Role tabs**: choose Admin/Agent/Customer
 **Show/Hide password**: toggles visibility
 **Login**: validates and opens the role's dashboard
 **Forgot Password**: starts link reset
@@ -303,6 +312,9 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 **Pay and Submit**: pays the one-time registration fee and saves agent as Pending
 **Reset**: clears the form
 **Back to Login**: returns to Login |
+| 2b. Create Password (Post-Payment) | Lets a customer set their personal password immediately after a successful policy payment | Pre-fills default email/username and displays Customer ID; shows payment summary and printable receipt; validates matching password (`mustChangePassword = false`), signs the customer in, and opens Customer Dashboard | **View / Print Payment Receipt**: opens printable payment receipt
+**Show/Hide password**: toggles visibility
+**Save Password & Open Customer Dashboard**: saves personal password and logs in directly |
 
 ### 8.2 Admin Module Pages
 
@@ -314,9 +326,10 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 **View All Agents**: opens Agents (Pending)
 **Export Report**: downloads CSV/PDF
 **Refresh**: reloads figures |
-| 4. Agents | Lists all registered agents with status filters; admin verifies agents company by company, rejects or suspends | Search; status tabs (All, Pending, Approved, Rejected, Suspended); agent detail drawer with documents, selected companies with their status, and registration fee status; premium per agent | **Add Agent**: opens Add Agent
+| 4. Agents | Lists all registered agents with status filters; admin verifies License/KYC document and verifies agents company by company, rejects or suspends | Search; status tabs (All, Pending, Approved, Rejected, Suspended); agent detail drawer with document verification (Approve Doc / Reject Doc while unapproved; approved documents cannot be rejected), selected companies with their status, and registration fee status; premium per agent | **Add Agent**: opens Add Agent
 **Status tabs**: filter the list
 **View**: opens detail, documents and companies
+**Approve Doc / Reject Doc**: verifies License/KYC document (`Reject Doc` is hidden once approved)
 **Verify and Approve**: agent can log in
 **Approve Company**: allows the agent to sell that company's policies
 **Reject Company**: asks reason, notifies agent
@@ -325,12 +338,6 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 **Reactivate**: restores a suspended agent
 **Download Document**: gets license/ID file
 **Export**: downloads CSV |
-| 5. Add Agent [in-person] | Lets the admin add new agents | Form (name, email, mobile, license/ID, agency, address, document, companies with agent code) | **Upload Document**: attaches proof
-**Select Companies**: chooses the companies and enters the agent code for each
-**Mark Fee Paid**: records the registration fee collected in person
-**Save Agent**: creates agent and sends credentials
-**Save and Add Another**: saves and clears the form
-**Cancel**: discards and goes back |
 | 6. Companies | Lets the admin add and manage insurance companies | Search and type filter; policy count and approved agent count per company | **Add Company**: opens popup (name, insurance types, logo, contact)
 **Edit**: changes company details
 **View**: company detail with policies and approved agents
@@ -432,7 +439,7 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 
 | Page | What the page does | Functionality | Buttons and what each does |
 | --- | --- | --- | --- |
-| 25. Dashboard | Shows an overview of the customer's activity and account | Cards: active policies from all agents, pending applications, open claims, recent payments; status timeline; alerts for agent queries and expiring policies; forced password change on first login | **Card click**: opens the related page
+| 25. Dashboard | Shows an overview of the customer's activity and account | Cards: active policies from all agents, pending applications, open claims, recent payments; status timeline; alerts for agent queries and expiring policies; forced password change on first login (for temporary-password accounts) | **Card click**: opens the related page
 **Respond to Query**: opens the application to reply
 **Track**: shows application timeline
 **Apply for Claim**: opens claim form
@@ -458,7 +465,7 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 **Save Draft**: keeps unsent
 **Track**: claim status timeline
 **Respond to Query**: replies with details |
-| 30. Profile | Lets the customer view and update personal information and change the temporary password | Profile view and edit; customer ID read-only; password change | **Edit Profile**: makes fields editable
+| 30. Profile | Lets the customer view and update personal information and change their password | Profile view and edit; customer ID read-only; password change | **Edit Profile**: makes fields editable
 **Save**: saves changes
 **Change Password**: updates password
 **Logout**: ends session |
@@ -521,9 +528,49 @@ This application provides the 3 types of insurance which are listed below.
 
 ### Application Form structure
 
-1. **Common block:** personal, contact, KYC, bank, policy.
+1. **Common block:** personal details, contact, KYC, bank details, policy.
 2. **Type-specific block:** show only the section for the selected policy type.
 3. **Documents:** one upload list per type.
 4. **Declaration and payment:** consent, e-sign, then payment.
 
 ---
+
+# **10. Technology Stack**
+
+PolicyKart – *Insured with Trust!* is developed using the **PERN Stack**, a full-stack web development technology stack comprising PostgreSQL, Express.js, React.js, and Node.js. It provides a structured architecture for developing a secure, scalable, and responsive insurance management platform.
+
+The following technologies and tools are used in the development of the application:
+
+### **10.1 Core Technology Stack**
+
+| Technology | Description & Purpose |
+| --- | --- |
+| **React.js** | A JavaScript library used to develop the frontend interface, including Admin, Agent, and Customer dashboards. |
+| **Node.js** | A JavaScript runtime environment used to execute server-side code and handle backend operations. |
+| **Express.js** | A Node.js framework used to develop REST APIs, manage routes, handle requests, and implement business logic. |
+| **PostgreSQL** | A relational database management system used to store and manage application data, including users, agents, customers, insurance companies, policies, and applications. |
+
+### **10.2 Supporting Technologies & Tools**
+
+| Technology / Tool | Purpose |
+| --- | --- |
+| JavaScript | Primary programming language for frontend and backend development. |
+| Tailwind CSS | Used for responsive UI design and styling. |
+| REST API | Enables communication between the frontend and backend. |
+| JWT | Used for user authentication and session authorization. |
+| bcrypt.js | Used for secure password hashing. |
+| PostgreSQL Driver | Establishes database connectivity between Natode.js and PostgreSQL. |
+| Postman | Used for API testing and validation. |
+| Git & GitHub | Used for version control and source code management. |
+| Visual Studio Code | Used as the primary development environment. |
+| npm | Used for package and dependency management. |
+
+### **10.3 Technology Stack Architecture**
+
+The application follows a three-layer architecture:
+
+1. **Presentation Layer:** React.js and Tailwind CSS provide the user interface and enable interaction between users and the application.
+2. **Application Layer:** Node.js and Express.js handle API requests, authentication, authorization, validation, and business logic.
+3. **Database Layer:** PostgreSQL stores, retrieves, and manages structured application data.
+
+These layers work together to provide a centralized platform for insurance management, enabling administrators to manage agents, agents to manage customers and insurance policies, and customers to access their shared policy information.

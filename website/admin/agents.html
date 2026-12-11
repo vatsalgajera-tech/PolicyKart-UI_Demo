@@ -25,7 +25,7 @@
           <div class="d-flex gap-2">
             <input type="search" class="form-control form-control-sm" id="agentSearch" placeholder="Search name, email, license..." oninput="renderAgents()">
             <button class="btn btn-sm btn-outline-secondary" onclick="exportAgentsCSV()"><i class="bi bi-download me-1"></i>Export</button>
-            <a href="add-agent.html" class="btn btn-sm btn-pk"><i class="bi bi-person-plus me-1"></i>Add Agent</a>
+            <button class="btn btn-sm btn-pk" onclick="openAddAgentModal()"><i class="bi bi-person-plus me-1"></i>Add Agent</button>
           </div>
         </div>
 
@@ -51,6 +51,46 @@
     </div>
   </div>
 
+  <!-- Add Agent Modal -->
+  <div class="modal fade" id="addAgentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="addAgentForm" onsubmit="saveNewAgent(event)">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold"><i class="bi bi-person-plus me-2"></i>Add Agent (In-Person Onboarding)</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-4"><label class="form-label small fw-medium">Full Name *</label><input type="text" class="form-control form-control-sm" id="naName" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Email *</label><input type="email" class="form-control form-control-sm" id="naEmail" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Mobile *</label><input type="tel" class="form-control form-control-sm" id="naMobile" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">IRDAI License / ID *</label><input type="text" class="form-control form-control-sm" id="naLicense" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Agency Name</label><input type="text" class="form-control form-control-sm" id="naAgency"></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Initial Password *</label><input type="text" class="form-control form-control-sm" id="naPwd" value="agent123" required></div>
+              <div class="col-md-8"><label class="form-label small fw-medium">Address *</label><input type="text" class="form-control form-control-sm" id="naAddress" required></div>
+              <div class="col-md-4">
+                <label class="form-label small fw-medium">License / KYC Document</label>
+                <input type="file" class="form-control form-control-sm" id="naDocFile" accept=".pdf,.jpg,.png" onchange="pickNewAgentDoc(this)">
+                <div class="form-text text-success small" id="naDocTxt">Optional (default: InPerson_Verified_KYC.pdf)</div>
+              </div>
+            </div>
+            <h6 class="fw-bold small mb-2">Select Companies &amp; Enter Agent Code</h6>
+            <div class="row g-2 mb-3" id="naCompGrid"></div>
+            <div class="form-check form-switch bg-light p-2 rounded border ps-5">
+              <input class="form-check-input" type="checkbox" id="naFeePaid" checked>
+              <label class="form-check-label small fw-semibold" for="naFeePaid">Mark Registration Fee Paid (In-Person ₹<span id="naFeeLbl">1,500</span>)</label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-pk"><i class="bi bi-check-lg me-1"></i>Save Agent</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Agent Detail Drawer/Modal -->
   <div class="modal fade" id="agentDetailModal" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -73,6 +113,85 @@
     var ctx = PK.ui.initShell("admin", "agents", "Manage Agents");
     var activeStatus = "All";
     var detailModal = new bootstrap.Modal(document.getElementById("agentDetailModal"));
+    var addModal = new bootstrap.Modal(document.getElementById("addAgentModal"));
+    var newAgentDocName = "InPerson_Verified_KYC.pdf";
+
+    function openAddAgentModal() {
+      var db = PK.store.loadDB();
+      document.getElementById("addAgentForm").reset();
+      newAgentDocName = "InPerson_Verified_KYC.pdf";
+      document.getElementById("naDocTxt").textContent = "Optional (default: InPerson_Verified_KYC.pdf)";
+      document.getElementById("naFeeLbl").textContent = (db.settings.registrationFee || 1500).toLocaleString("en-IN");
+      document.getElementById("naCompGrid").innerHTML = db.companies.filter(function (c) { return c.status === "Active"; }).map(function (c) {
+        return (
+          '<div class="col-md-6"><div class="border rounded p-2">' +
+          '  <div class="form-check mb-1"><input class="form-check-input na-c-chk" type="checkbox" value="' + c.id + '" id="nacc_' + c.id + '" onchange="toggleNewAgentComp(\'' + c.id + '\')"><label class="form-check-label small fw-semibold" for="nacc_' + c.id + '">' + c.name + '</label></div>' +
+          '  <input type="text" class="form-control form-control-sm d-none" id="naccode_' + c.id + '" placeholder="' + c.shortCode + ' Agent Code">' +
+          '</div></div>'
+        );
+      }).join("");
+      addModal.show();
+    }
+
+    function toggleNewAgentComp(id) {
+      var chk = document.getElementById("nacc_" + id);
+      var inp = document.getElementById("naccode_" + id);
+      inp.classList.toggle("d-none", !chk.checked);
+      inp.required = chk.checked;
+    }
+
+    function pickNewAgentDoc(el) {
+      if (el.files && el.files[0]) {
+        newAgentDocName = el.files[0].name;
+        document.getElementById("naDocTxt").textContent = "Attached: " + newAgentDocName;
+      }
+    }
+
+    function saveNewAgent(e) {
+      e.preventDefault();
+      var comps = [];
+      document.querySelectorAll(".na-c-chk:checked").forEach(function (chk) {
+        comps.push({ companyId: chk.value, agentCode: document.getElementById("naccode_" + chk.value).value.trim(), status: "Pending", reason: "" });
+      });
+      if (!comps.length) { PK.ui.toast("Select at least one company.", "warning"); return; }
+
+      var db = PK.store.loadDB();
+      var newId = "AGT-" + (101 + db.agents.length);
+      var feePaid = document.getElementById("naFeePaid").checked;
+      var fee = db.settings.registrationFee || 1500;
+      var ag = {
+        id: newId,
+        name: document.getElementById("naName").value.trim(),
+        email: document.getElementById("naEmail").value.trim(),
+        password: document.getElementById("naPwd").value,
+        mobile: document.getElementById("naMobile").value.trim(),
+        licenseNumber: document.getElementById("naLicense").value.trim(),
+        agencyName: document.getElementById("naAgency").value.trim(),
+        address: document.getElementById("naAddress").value.trim(),
+        documentName: newAgentDocName,
+        docStatus: "Pending",
+        status: "Pending",
+        feePaid: feePaid,
+        feeAmount: fee,
+        joinedAt: PK.store.todayStr(),
+        companies: comps
+      };
+      db.agents.push(ag);
+      if (feePaid) {
+        var payId = PK.store.nextId(db, "paymentCounter", "PAY");
+        db.payments.unshift({
+          id: payId, type: "Agent Registration Fee", applicationId: null, customerId: null, agentId: newId,
+          amount: fee, baseAmount: fee, taxAmount: 0, method: "Cash / In-Person",
+          gatewayTxnId: "OFFLINE-" + newId, receiptNo: "REG-2026-" + newId.split("-")[1],
+          status: "Success", date: PK.store.todayStr()
+        });
+      }
+      PK.store.addLog(db, "Admin", "Onboarded agent " + ag.name + " (" + newId + ") in-person.");
+      PK.store.saveDB(db);
+      addModal.hide();
+      renderAgents();
+      PK.ui.toast("Agent " + ag.name + " added!", "success");
+    }
 
     function setStatusTab(st, btn) {
       activeStatus = st;
@@ -122,20 +241,39 @@
       if (!a) return;
 
       document.getElementById("adTitle").textContent = a.name + " (" + a.id + ")";
+      var isPostApproval = a.status === "Approved" || a.status === "Suspended";
+      var isRejectedAgent = a.status === "Rejected";
+      var docStatus = isPostApproval ? "Approved" : (a.docStatus || "Pending");
+
       var compRows = a.companies.map(function (c, idx) {
         var comp = PK.store.getCompany(db, c.companyId);
+        var compActionHtml = "";
+        if (c.status === "Approved") {
+          compActionHtml = '<span class="small text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>Approved</span>';
+        } else if (a.status === "Suspended" || isRejectedAgent) {
+          compActionHtml = '<span class="small text-muted">' + c.status + '</span>';
+        } else if (c.status === "Pending") {
+          compActionHtml =
+            '<button class="btn btn-xs btn-sm btn-success me-1" onclick="setCompanyStatus(\'' + a.id + '\',' + idx + ',\'Approved\')"><i class="bi bi-check-lg"></i> Approve Company</button>' +
+            '<button class="btn btn-xs btn-sm btn-outline-danger" onclick="rejectCompany(\'' + a.id + '\',' + idx + ')"><i class="bi bi-x-lg"></i> Reject</button>';
+        } else {
+          compActionHtml = '<span class="small text-danger fw-semibold"><i class="bi bi-x-circle me-1"></i>Rejected</span>';
+        }
         return (
           '<tr>' +
           '  <td class="fw-semibold">' + (comp ? comp.name : c.companyId) + '</td>' +
           '  <td><code>' + c.agentCode + '</code></td>' +
           '  <td>' + PK.ui.statusBadge(c.status) + (c.reason ? '<div class="small text-danger mt-1">' + c.reason + '</div>' : '') + '</td>' +
-          '  <td class="text-end">' +
-          '    <button class="btn btn-xs btn-sm btn-success me-1" onclick="setCompanyStatus(\'' + a.id + '\',' + idx + ',\'Approved\')"><i class="bi bi-check-lg"></i> Approve Company</button>' +
-          '    <button class="btn btn-xs btn-sm btn-outline-danger" onclick="rejectCompany(\'' + a.id + '\',' + idx + ')"><i class="bi bi-x-lg"></i> Reject</button>' +
-          '  </td>' +
+          '  <td class="text-end">' + compActionHtml + '</td>' +
           '</tr>'
         );
       }).join("");
+
+      var docActionsHtml = '<button class="btn btn-sm btn-outline-secondary" onclick="downloadAgentDoc(\'' + a.id + '\')"><i class="bi bi-download me-1"></i>View</button>';
+      if (!isPostApproval && !isRejectedAgent && docStatus === "Pending") {
+        docActionsHtml += '<button class="btn btn-sm btn-success" onclick="setDocStatus(\'' + a.id + '\', \'Approved\')"><i class="bi bi-check-lg"></i> Approve Doc</button>';
+        docActionsHtml += '<button class="btn btn-sm btn-outline-danger" onclick="rejectDoc(\'' + a.id + '\')"><i class="bi bi-x-lg"></i> Reject Doc</button>';
+      }
 
       document.getElementById("adBody").innerHTML =
         '<div class="row g-3 mb-3">' +
@@ -146,22 +284,17 @@
         '  <div class="col-md-4"><div class="small text-muted">Registration Fee</div><div class="small fw-semibold">' + (a.feePaid ? "Paid (" + PK.ui.formatINR(a.feeAmount || 1500) + ")" : "Unpaid") + '</div></div>' +
         '</div>' +
         (a.rejectReason ? '<div class="alert alert-danger py-2 small"><strong>Reason:</strong> ' + a.rejectReason + '</div>' : '') +
+        '<div id="inlineActionBox" class="alert alert-warning d-none mb-3"></div>' +
         '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 bg-light p-3 rounded border mb-3">' +
-        '  <div><i class="bi bi-file-earmark-pdf text-danger me-1"></i><strong>License / KYC Document:</strong> ' + (a.documentName || "License_Doc.pdf") + ' ' + PK.ui.statusBadge(a.docStatus || "Pending") + '</div>' +
-        '  <div class="d-flex gap-1 flex-wrap">' +
-        '    <button class="btn btn-sm btn-outline-secondary" onclick="downloadAgentDoc(\'' + a.id + '\')"><i class="bi bi-download me-1"></i>View</button>' +
-        '    <button class="btn btn-sm btn-success" onclick="setDocStatus(\'' + a.id + '\', \'Approved\')"><i class="bi bi-check-lg"></i> Approve Doc</button>' +
-        '    <button class="btn btn-sm btn-outline-danger" onclick="rejectDoc(\'' + a.id + '\')"><i class="bi bi-x-lg"></i> Reject Doc</button>' +
-        '  </div>' +
+        '  <div><i class="bi bi-file-earmark-pdf text-danger me-1"></i><strong>License / KYC Document:</strong> ' + (a.documentName || "License_Doc.pdf") + ' ' + PK.ui.statusBadge(docStatus) + '</div>' +
+        '  <div class="d-flex gap-1 flex-wrap">' + docActionsHtml + '</div>' +
         '</div>' +
         '<h6 class="fw-bold mb-2">Company-by-Company Verification</h6>' +
         '<div class="table-responsive"><table class="table table-sm align-middle"><thead class="table-light"><tr><th>Company</th><th>Agent Code</th><th>Status</th><th class="text-end">Action</th></tr></thead><tbody>' + compRows + '</tbody></table></div>';
 
       var footerBtns = '<div>';
-      if (a.status === "Pending" || a.status === "Rejected") {
-        footerBtns += '<button class="btn btn-success me-2" onclick="setAgentStatus(\'' + a.id + '\', \'Approved\')"><i class="bi bi-check-circle me-1"></i>Verify &amp; Approve Agent</button>';
-      }
       if (a.status === "Pending") {
+        footerBtns += '<button class="btn btn-success me-2" onclick="setAgentStatus(\'' + a.id + '\', \'Approved\')"><i class="bi bi-check-circle me-1"></i>Verify &amp; Approve Agent</button>';
         footerBtns += '<button class="btn btn-outline-danger me-2" onclick="rejectAgent(\'' + a.id + '\')"><i class="bi bi-x-circle me-1"></i>Reject</button>';
       }
       if (a.status === "Approved") {
@@ -177,18 +310,54 @@
 
     function recomputeAgentApproval(a) {
       var docSt = a.docStatus || "Pending";
-      var anyCompRejected = (a.companies || []).some(function (c) { return c.status === "Rejected"; });
-      var allCompApproved = (a.companies || []).length > 0 && (a.companies || []).every(function (c) { return c.status === "Approved"; });
+      var comps = a.companies || [];
+      var anyCompApproved = comps.some(function (c) { return c.status === "Approved"; });
+      var anyCompRejected = comps.some(function (c) { return c.status === "Rejected"; });
+      var allCompApproved = comps.length > 0 && comps.every(function (c) { return c.status === "Approved"; });
       if (docSt === "Rejected" || anyCompRejected) {
         a.status = "Rejected";
-        if (!a.rejectReason) a.rejectReason = "One or more documents/companies were rejected.";
-      } else if (docSt === "Approved" && allCompApproved) {
+        if (!a.rejectReason) a.rejectReason = "License/KYC document or company verification was rejected.";
+      } else if (docSt === "Approved" && (allCompApproved || (a.status === "Approved" && anyCompApproved))) {
         if (a.status !== "Suspended") {
           a.status = "Approved";
           a.rejectReason = "";
         }
       } else if (a.status !== "Suspended") {
         a.status = "Pending";
+      }
+    }
+
+    function openInlineActionBox(title, placeholder, required, btnLabel, btnClass, onConfirmFn) {
+      var box = document.getElementById("inlineActionBox");
+      if (!box) return;
+      box.className = "alert " + (btnClass.indexOf("warning") !== -1 ? "alert-warning" : "alert-danger") + " mb-3";
+      box.innerHTML =
+        '<div class="fw-bold small mb-2">' + title + '</div>' +
+        '<div class="d-flex gap-2 flex-wrap">' +
+        '  <input type="text" class="form-control form-control-sm flex-grow-1" id="inlineReasonInput" placeholder="' + placeholder + '">' +
+        '  <button type="button" class="btn btn-sm ' + btnClass + '" id="inlineConfirmBtn">' + btnLabel + '</button>' +
+        '  <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeInlineActionBox()">Cancel</button>' +
+        '</div>';
+      box.classList.remove("d-none");
+      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      var inp = document.getElementById("inlineReasonInput");
+      inp.focus();
+      document.getElementById("inlineConfirmBtn").onclick = function () {
+        var val = inp.value.trim();
+        if (required && !val) {
+          PK.ui.toast("Please enter a reason.", "warning");
+          inp.focus();
+          return;
+        }
+        onConfirmFn(val);
+      };
+    }
+
+    function closeInlineActionBox() {
+      var box = document.getElementById("inlineActionBox");
+      if (box) {
+        box.classList.add("d-none");
+        box.innerHTML = "";
       }
     }
 
@@ -206,9 +375,14 @@
     }
 
     function rejectDoc(agentId) {
-      var reason = prompt("Enter reason for rejecting License/KYC document:");
-      if (reason === null || !reason.trim()) return;
-      setDocStatus(agentId, "Rejected", reason.trim());
+      openInlineActionBox(
+        "Reject License / KYC Document (this will reject the agent)",
+        "Enter rejection reason...",
+        true,
+        "Confirm Reject Doc",
+        "btn-danger",
+        function (reason) { setDocStatus(agentId, "Rejected", reason); }
+      );
     }
 
     function setCompanyStatus(agentId, idx, st, reason) {
@@ -216,7 +390,9 @@
       var a = PK.store.getAgent(db, agentId);
       a.companies[idx].status = st;
       a.companies[idx].reason = reason || "";
-      if (st === "Rejected") a.rejectReason = reason || ("Company " + a.companies[idx].companyId + " rejected.");
+      if (st === "Rejected") {
+        a.rejectReason = reason || ("Company " + a.companies[idx].companyId + " rejected.");
+      }
       recomputeAgentApproval(a);
       PK.store.addLog(db, "Admin", "Marked company " + a.companies[idx].companyId + " as " + st + " for " + a.name + " (Agent: " + a.status + ")");
       PK.store.saveDB(db);
@@ -226,21 +402,31 @@
     }
 
     function rejectCompany(agentId, idx) {
-      var reason = prompt("Enter reason for rejecting this company selection:");
-      if (reason === null || !reason.trim()) return;
-      setCompanyStatus(agentId, idx, "Rejected", reason.trim());
+      openInlineActionBox(
+        "Reject Company Selection (this will reject the agent)",
+        "Enter rejection reason...",
+        true,
+        "Confirm Reject Company",
+        "btn-danger",
+        function (reason) { setCompanyStatus(agentId, idx, "Rejected", reason); }
+      );
     }
 
     function setAgentStatus(agentId, st, reason) {
       var db = PK.store.loadDB();
       var a = PK.store.getAgent(db, agentId);
       if (st === "Approved") {
-        var docOk = (a.docStatus || "Pending") === "Approved";
-        var compsOk = (a.companies || []).length > 0 && (a.companies || []).every(function (c) { return c.status === "Approved"; });
+        var wasSuspended = a.status === "Suspended";
+        var docOk = wasSuspended || (a.docStatus || "Pending") === "Approved";
+        var comps = a.companies || [];
+        var compsOk = wasSuspended
+          ? comps.some(function (c) { return c.status === "Approved"; })
+          : comps.length > 0 && comps.every(function (c) { return c.status === "Approved"; });
         if (!docOk || !compsOk) {
           PK.ui.toast("Cannot approve yet: Approve the License/KYC document and ALL selected companies first.", "warning");
           return;
         }
+        a.docStatus = "Approved";
       }
       a.status = st;
       if (st === "Approved") {
@@ -252,19 +438,29 @@
       PK.store.saveDB(db);
       openAgentModal(agentId);
       renderAgents();
-      PK.ui.toast("Agent status set to " + st + "!", "success");
+      PK.ui.toast("Agent status set to " + st + "!", st === "Rejected" ? "danger" : st === "Suspended" ? "warning" : "success");
     }
 
     function rejectAgent(agentId) {
-      var reason = prompt("Enter rejection reason (will notify agent):");
-      if (reason === null || !reason.trim()) return;
-      setAgentStatus(agentId, "Rejected", reason.trim());
+      openInlineActionBox(
+        "Reject Agent Registration",
+        "Enter rejection reason (will notify agent)...",
+        true,
+        "Confirm Reject Agent",
+        "btn-danger",
+        function (reason) { setAgentStatus(agentId, "Rejected", reason); }
+      );
     }
 
     function suspendAgent(agentId) {
-      if (!confirm("Suspend this agent? They will be blocked from logging in immediately.")) return;
-      var reason = prompt("Suspension reason (optional):") || "Suspended by Administrator";
-      setAgentStatus(agentId, "Suspended", reason);
+      openInlineActionBox(
+        "Suspend Agent (blocks portal login immediately)",
+        "Suspension reason (optional)...",
+        false,
+        "Confirm Suspend",
+        "btn-warning",
+        function (reason) { setAgentStatus(agentId, "Suspended", reason || "Suspended by Administrator"); }
+      );
     }
 
     function downloadAgentDoc(agentId) {

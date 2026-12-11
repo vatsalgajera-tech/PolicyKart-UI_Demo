@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolicyKart — Customer Reports &amp; Documents</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="pk-shell">
+    <aside class="pk-sidebar" id="pkSidebar"></aside>
+    <div class="pk-main">
+      <header class="pk-topbar" id="pkTopbar"></header>
+      <main class="pk-content">
+        <div class="pk-card p-3 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-0">My Reports &amp; Documents Center</h5>
+            <div class="small text-muted">Download your personal CSV reports, policy certificates, payment receipts, application forms, and uploaded documents.</div>
+          </div>
+          <button class="btn btn-sm btn-pk" onclick="downloadAllCustomerReports()"><i class="bi bi-cloud-download me-1"></i>Download All My CSVs</button>
+        </div>
+
+        <div class="row g-3 mb-4" id="custReportCardsGrid"></div>
+
+        <!-- Policy Certificates & Application PDFs -->
+        <div class="pk-card overflow-hidden mb-4">
+          <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-teal"></i>Policy Certificates &amp; Application PDFs</h6>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>App / Policy</th><th>Category</th><th>Agent</th><th>Status</th><th>Validity</th><th class="text-end">Downloads</th></tr>
+              </thead>
+              <tbody id="custDocsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Payment Receipts -->
+        <div class="pk-card overflow-hidden mb-4">
+          <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="fw-bold mb-0"><i class="bi bi-receipt me-2 text-teal"></i>Payment Receipts (Printable PDF)</h6>
+            <button class="btn btn-sm btn-outline-secondary" onclick="exportMyPayments()"><i class="bi bi-download me-1"></i>Export Payments CSV</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>Receipt No</th><th>Application</th><th>Method</th><th>Amount</th><th>Status</th><th>Date</th><th class="text-end">Receipt</th></tr>
+              </thead>
+              <tbody id="custReceiptsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Uploaded Personal & Claim Documents -->
+        <div class="pk-card overflow-hidden">
+          <div class="p-3 border-bottom">
+            <h6 class="fw-bold mb-0"><i class="bi bi-folder2-open me-2 text-teal"></i>My Uploaded Documents (KYC, Application &amp; Claim Files)</h6>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>File Name</th><th>Source</th><th>Reference</th><th class="text-end">Action</th></tr>
+              </thead>
+              <tbody id="custUploadsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/seed.js"></script>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/application-fields.js"></script>
+  <script>
+    var ctx = PK.ui.initShell("customer", "reports", "My Reports & Documents");
+
+    function getMyData(db) {
+      var cid = ctx.session.id;
+      var apps = db.applications.filter(function (a) { return a.customerId === cid; });
+      return {
+        apps: apps,
+        policies: apps.filter(function (a) { return a.status === "Approved"; }),
+        payments: db.payments.filter(function (p) { return p.customerId === cid; }),
+        claims: db.claims.filter(function (c) { return c.customerId === cid; })
+      };
+    }
+
+    function renderReports() {
+      var db = PK.store.loadDB();
+      var data = getMyData(db);
+
+      var cards = [
+        { title: "My Policies", count: data.policies.length, desc: "Active & expired policies owned across all agents.", icon: "bi-shield-check", fn: "exportMyPolicies()" },
+        { title: "My Applications", count: data.apps.length, desc: "Submitted & draft applications with status & policy numbers.", icon: "bi-file-earmark-text", fn: "exportMyApplications()" },
+        { title: "My Payments", count: data.payments.length, desc: "Premium payment history, methods & receipt numbers.", icon: "bi-credit-card", fn: "exportMyPayments()" },
+        { title: "My Claims", count: data.claims.length, desc: "Submitted claims, claimed vs approved amounts & status.", icon: "bi-clipboard2-pulse", fn: "exportMyClaims()" }
+      ];
+
+      document.getElementById("custReportCardsGrid").innerHTML = cards.map(function (r) {
+        return (
+          '<div class="col-md-6 col-xl-3">' +
+          '  <div class="pk-card p-3 h-100 d-flex flex-column justify-content-between">' +
+          '    <div>' +
+          '      <div class="d-flex justify-content-between align-items-center mb-2">' +
+          '        <span class="pk-stat-icon bg-success-subtle text-success"><i class="bi ' + r.icon + '"></i></span>' +
+          '        <span class="badge bg-light text-dark border">' + r.count + ' records</span>' +
+          '      </div>' +
+          '      <h6 class="fw-bold mb-1">' + r.title + '</h6>' +
+          '      <p class="small text-muted mb-3">' + r.desc + '</p>' +
+          '    </div>' +
+          '    <button class="btn btn-sm btn-outline-pk w-100" onclick="' + r.fn + '"><i class="bi bi-download me-1"></i>Download CSV</button>' +
+          '  </div>' +
+          '</div>'
+        );
+      }).join("");
+
+      document.getElementById("custDocsBody").innerHTML = data.apps.length ? data.apps.map(function (a) {
+        var ag = PK.store.getAgent(db, a.agentId);
+        return (
+          '<tr>' +
+          '  <td><strong>' + a.id + '</strong>' + (a.policyNumber ? '<div class="small text-success"><code>' + a.policyNumber + '</code></div>' : '') + '</td>' +
+          '  <td class="small">' + a.primaryCategory + '</td>' +
+          '  <td class="small">' + (ag ? ag.name : a.agentId) + '</td>' +
+          '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
+          '  <td class="small">' + (a.validFrom && a.validTill ? a.validFrom + ' to ' + a.validTill : '—') + '</td>' +
+          '  <td class="text-end text-nowrap">' +
+          (a.status === "Approved" ? '<button class="btn btn-sm btn-pk me-1" onclick="downloadPolicyCert(\'' + a.id + '\')"><i class="bi bi-award me-1"></i>Policy PDF</button>' : '') +
+          '    <button class="btn btn-sm btn-outline-secondary" onclick="downloadAppPdf(\'' + a.id + '\')"><i class="bi bi-file-earmark-pdf me-1"></i>Application PDF</button>' +
+          '  </td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="6" class="text-center text-muted py-4">No applications or policies found.</td></tr>';
+
+      document.getElementById("custReceiptsBody").innerHTML = data.payments.length ? data.payments.map(function (p) {
+        return (
+          '<tr>' +
+          '  <td><code>' + p.receiptNo + '</code><div class="small text-muted">' + p.gatewayTxnId + '</div></td>' +
+          '  <td class="small">' + (p.applicationId || "—") + '</td>' +
+          '  <td class="small">' + p.method + '</td>' +
+          '  <td class="fw-semibold">' + PK.ui.formatINR(p.amount) + '</td>' +
+          '  <td>' + PK.ui.statusBadge(p.status) + '</td>' +
+          '  <td class="small">' + p.date + '</td>' +
+          '  <td class="text-end"><button class="btn btn-sm btn-outline-pk" onclick="viewReceipt(\'' + p.id + '\')"><i class="bi bi-printer me-1"></i>Receipt / PDF</button></td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="7" class="text-center text-muted py-4">No payment receipts found.</td></tr>';
+
+      var uploads = [];
+      data.apps.forEach(function (a) {
+        (a.documents || []).forEach(function (d) {
+          uploads.push({ file: d, source: "Application", ref: a.id + (a.policyNumber ? " (" + a.policyNumber + ")" : "") });
+        });
+      });
+      data.claims.forEach(function (c) {
+        (c.documents || []).forEach(function (d) {
+          uploads.push({ file: d, source: "Claim", ref: c.id + " (" + c.policyNumber + ")" });
+        });
+      });
+
+      document.getElementById("custUploadsBody").innerHTML = uploads.length ? uploads.map(function (u) {
+        return (
+          '<tr>' +
+          '  <td><i class="bi bi-file-earmark-pdf text-danger me-2"></i><strong>' + u.file + '</strong></td>' +
+          '  <td class="small">' + u.source + '</td>' +
+          '  <td class="small"><code>' + u.ref + '</code></td>' +
+          '  <td class="text-end"><button class="btn btn-sm btn-outline-pk" onclick="viewUploadedDoc(\'' + u.file.replace(/'/g, "\\'") + '\',\'' + u.source + '\',\'' + u.ref.replace(/'/g, "\\'") + '\')"><i class="bi bi-download me-1"></i>View / Download</button></td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="4" class="text-center text-muted py-4">No uploaded documents found.</td></tr>';
+    }
+
+    function exportMyPolicies() {
+      var db = PK.store.loadDB();
+      var data = getMyData(db);
+      PK.store.exportCSV("my_policies_report.csv", ["Policy No", "App ID", "Category", "Agent", "Premium", "Valid From", "Valid Till"],
+        data.policies.map(function (a) { var ag = PK.store.getAgent(db, a.agentId); return [a.policyNumber, a.id, a.primaryCategory, ag ? ag.name : a.agentId, a.premiumTotal, a.validFrom, a.validTill]; }));
+      PK.ui.toast("My Policies report downloaded!", "success");
+    }
+
+    function exportMyApplications() {
+      var db = PK.store.loadDB();
+      var data = getMyData(db);
+      PK.store.exportCSV("my_applications_report.csv", ["App ID", "Category", "Agent", "Payable", "Payment Status", "Status", "Policy No", "Submitted"],
+        data.apps.map(function (a) { var ag = PK.store.getAgent(db, a.agentId); return [a.id, a.primaryCategory, ag ? ag.name : a.agentId, a.payableAmount, a.paymentStatus, a.status, a.policyNumber, a.submittedAt]; }));
+      PK.ui.toast("My Applications report downloaded!", "success");
+    }
+
+    function exportMyPayments() {
+      var db = PK.store.loadDB();
+      var data = getMyData(db);
+      PK.store.exportCSV("my_payments_report.csv", ["Receipt No", "App ID", "Method", "Base", "Tax", "Total", "Status", "Date"],
+        data.payments.map(function (p) { return [p.receiptNo, p.applicationId || "", p.method, p.baseAmount, p.taxAmount, p.amount, p.status, p.date]; }));
+      PK.ui.toast("My Payments report downloaded!", "success");
+    }
+
+    function exportMyClaims() {
+      var db = PK.store.loadDB();
+      var data = getMyData(db);
+      PK.store.exportCSV("my_claims_report.csv", ["Claim ID", "Policy No", "Incident Date", "Claimed", "Approved", "Status"],
+        data.claims.map(function (c) { return [c.id, c.policyNumber, c.incidentDate, c.claimedAmount, c.approvedAmount, c.status]; }));
+      PK.ui.toast("My Claims report downloaded!", "success");
+    }
+
+    function downloadAllCustomerReports() {
+      exportMyPolicies(); exportMyApplications(); exportMyPayments(); exportMyClaims();
+    }
+
+    function downloadPolicyCert(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId && x.customerId === ctx.session.id; });
+      if (!a) return;
+      var pols = a.policyIds.map(function (pid) { return PK.store.getPolicy(db, pid); }).filter(Boolean);
+      PK.ui.openDocumentModal("Policy Certificate — " + a.policyNumber,
+        '<div class="border p-4 rounded">' +
+        '  <h3 class="fw-bold text-success">PolicyKart Policy Certificate</h3><hr>' +
+        '  <p><strong>Policy Number:</strong> ' + a.policyNumber + '</p>' +
+        '  <p><strong>Insured:</strong> ' + ctx.session.name + ' (' + ctx.session.id + ')</p>' +
+        '  <p><strong>Plan(s):</strong> ' + pols.map(function (p) { return p.planName; }).join(", ") + '</p>' +
+        '  <p><strong>Validity:</strong> ' + a.validFrom + ' to ' + a.validTill + '</p>' +
+        '  <p><strong>Total Paid:</strong> ' + PK.ui.formatINR(a.payableAmount) + '</p>' +
+        '</div>'
+      );
+    }
+
+    function downloadAppPdf(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId && x.customerId === ctx.session.id; });
+      if (!a) return;
+      var cats = a.policyIds.map(function (pid) { var p = PK.store.getPolicy(db, pid); return p ? p.category : ""; }).filter(Boolean);
+      PK.ui.openDocumentModal("Submitted Application PDF — " + a.id, PK.fields.renderReadOnlySummary(a.formData, cats));
+    }
+
+    function viewReceipt(id) {
+      var db = PK.store.loadDB();
+      var p = db.payments.find(function (x) { return x.id === id && x.customerId === ctx.session.id; });
+      if (!p) return;
+      PK.ui.openDocumentModal("Payment Receipt — " + p.receiptNo,
+        '<div class="border p-4 rounded">' +
+        '  <div class="d-flex justify-content-between mb-3"><div><h4 class="fw-bold text-teal mb-0">PolicyKart</h4><small class="text-muted">Official Payment Receipt</small></div><div class="text-end"><strong>' + p.receiptNo + '</strong><br><small>' + p.date + '</small></div></div><hr>' +
+        '  <p><strong>Customer:</strong> ' + ctx.session.name + ' (' + ctx.session.id + ')</p>' +
+        '  <p><strong>Application ID:</strong> ' + (p.applicationId || "—") + '</p>' +
+        '  <p><strong>Gateway Txn ID:</strong> ' + p.gatewayTxnId + ' (' + p.method + ')</p>' +
+        '  <table class="table table-sm mt-3"><tr><td>Base Premium</td><td class="text-end">' + PK.ui.formatINR(p.baseAmount) + '</td></tr><tr><td>GST</td><td class="text-end">' + PK.ui.formatINR(p.taxAmount) + '</td></tr><tr class="table-success fw-bold"><td>Total Paid</td><td class="text-end">' + PK.ui.formatINR(p.amount) + '</td></tr></table>' +
+        '</div>'
+      );
+    }
+
+    function viewUploadedDoc(file, source, ref) {
+      PK.ui.openDocumentModal("Document — " + file,
+        '<div class="border p-4 rounded">' +
+        '  <h5 class="fw-bold">' + file + '</h5><hr>' +
+        '  <p><strong>Owner:</strong> ' + ctx.session.name + ' (' + ctx.session.id + ')</p>' +
+        '  <p><strong>Source:</strong> ' + source + '</p>' +
+        '  <p><strong>Reference:</strong> ' + ref + '</p>' +
+        '</div>'
+      );
+    }
+
+    if (ctx) renderReports();
+  </script>
+</body>
+</html>

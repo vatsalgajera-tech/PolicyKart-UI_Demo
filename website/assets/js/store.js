@@ -89,8 +89,9 @@ window.PK = window.PK || {};
 
   function checkEligibility(customer, policy, db) {
     var company = getCompany(db, policy.companyId);
-    if (!company || company.status !== "Active" || policy.status !== "Active") {
-      return { eligible: false, reason: "Policy or company inactive" };
+    var cat = (db.categories || []).find(function (c) { return c.name === policy.category; });
+    if (!company || company.status !== "Active" || policy.status !== "Active" || (cat && cat.status !== "Active")) {
+      return { eligible: false, reason: "Policy, company, or category inactive" };
     }
     if (customer.requiredTypes && customer.requiredTypes.length > 0 && customer.requiredTypes.indexOf(policy.category) === -1) {
       return { eligible: false, reason: "Category not in customer's required insurance types" };
@@ -125,9 +126,10 @@ window.PK = window.PK || {};
     var s = db.settings;
     var gross = +(premium * (commissionRate / 100)).toFixed(2);
     var platformCharge = +(gross * (s.platformChargePercent / 100)).toFixed(2);
-    var gstAmount = +(gross * (s.gstPercent / 100)).toFixed(2);
-    var tdsAmount = +(gross * (s.tdsPercent / 100)).toFixed(2);
-    var netEarning = +(gross - platformCharge - gstAmount - tdsAmount).toFixed(2);
+    var remaining = +(gross - platformCharge).toFixed(2);
+    var gstAmount = +(remaining * (s.gstPercent / 100)).toFixed(2);
+    var tdsAmount = +(remaining * (s.tdsPercent / 100)).toFixed(2);
+    var netEarning = +(remaining - gstAmount - tdsAmount).toFixed(2);
     return {
       grossCommission: gross,
       platformCharge: platformCharge,

@@ -86,7 +86,6 @@
           '    <button class="btn btn-sm btn-outline-pk me-1" onclick="openTrack(\'' + a.id + '\')">View / Track</button>' +
           (a.status === "Query" ? '<button class="btn btn-sm btn-warning me-1" onclick="openTrack(\'' + a.id + '\')">Respond to Query</button>' : '') +
           (a.status === "Draft" && link ? '<a href="../policy-link.html?token=' + link.token + '" class="btn btn-sm btn-primary me-1">Resume</a>' : '') +
-          (a.paymentStatus !== "Success" ? '<button class="btn btn-sm btn-success me-1" onclick="retryPay(\'' + a.id + '\')">Retry Payment</button>' : '') +
           '    <button class="btn btn-sm btn-outline-secondary" onclick="downloadPdf(\'' + a.id + '\')"><i class="bi bi-file-earmark-pdf"></i></button>' +
           '  </td>' +
           '</tr>'
@@ -143,25 +142,6 @@
       openTrack(appId);
       render();
       PK.ui.toast("Reply submitted! Application moved back to Pending review.", "success");
-    }
-
-    function retryPay(appId) {
-      var db = PK.store.loadDB();
-      var a = db.applications.find(function (x) { return x.id === appId; });
-      var payId = PK.store.nextId(db, "paymentCounter", "PAY");
-      db.payments.unshift({
-        id: payId, type: "Policy Premium", applicationId: a.id, customerId: ctx.session.id, agentId: a.agentId,
-        amount: a.payableAmount, baseAmount: a.premiumTotal, taxAmount: a.gstAmount, method: "UPI",
-        gatewayTxnId: "RZP-RETRY-" + Date.now().toString().slice(-5), receiptNo: "RCPT-2026-" + payId.split("-")[1],
-        status: "Success", date: PK.store.todayStr()
-      });
-      a.paymentStatus = "Success";
-      a.paymentId = payId;
-      a.status = "Pending";
-      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name, event: "Retry payment succeeded (" + payId + "). Sent to agent review." });
-      PK.store.saveDB(db);
-      render();
-      PK.ui.toast("Payment succeeded! Application is now Pending review.", "success");
     }
 
     function downloadPdf(appId) {
