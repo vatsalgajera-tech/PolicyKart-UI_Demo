@@ -303,6 +303,21 @@
         showBlocked("Link Revoked", "This offer link was revoked by your advisor. Please contact your advisor for a fresh recommendation link.");
         return;
       }
+      if (activeLink.status === "Used" || activeLink.status === "Completed" || activeLink.status === "Blocked") {
+        showBlocked("Link Already Used", "Payment has already been completed using this recommendation link (" + activeLink.token + "). For your security, used links cannot be reopened.");
+        return;
+      }
+      var allPaidInLink = (activeLink.policyIds || []).length > 0 && (activeLink.policyIds || []).every(function (pid) {
+        return db.applications.some(function (a) {
+          return a.customerId === activeLink.customerId && a.agentId === activeLink.agentId && a.paymentStatus === "Success" && a.status !== "Rejected" && (a.policyIds || []).indexOf(pid) !== -1;
+        });
+      });
+      if (allPaidInLink) {
+        activeLink.status = "Used";
+        PK.store.saveDB(db);
+        showBlocked("Link Already Used", "All policies in this recommendation link (" + activeLink.token + ") have already been applied and paid for.");
+        return;
+      }
       if (activeLink.status === "Expired" || activeLink.expiresAt < PK.store.todayStr()) {
         activeLink.status = "Expired";
         PK.store.saveDB(db);
@@ -848,6 +863,10 @@
         activeCustomer.password = generatedPwd;
         activeCustomer.mustChangePassword = true;
       }
+
+      activeLink.status = "Used";
+      activeLink.usedAt = PK.store.nowStr();
+      activeLink.applicationId = appId;
 
       PK.store.addLog(db, activeCustomer.name, "Submitted application " + appId + " (" + PK.ui.formatINR(payInfo.total) + " / " + freq + ") for Agent " + activeAgent.name);
       PK.store.saveDB(db);

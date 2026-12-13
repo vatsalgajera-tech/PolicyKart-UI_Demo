@@ -16,7 +16,7 @@
       <main class="pk-content">
         <div class="pk-card p-3 mb-3">
           <div class="row g-2 align-items-end">
-            <div class="col-md-3"><label class="form-label small mb-1">Status</label><select class="form-select form-select-sm" id="cStatus" onchange="renderClaims()"><option value="All">All</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Query">Query</option><option value="Rejected">Rejected</option></select></div>
+            <div class="col-md-3"><label class="form-label small mb-1">Status</label><select class="form-select form-select-sm" id="cStatus" onchange="renderClaims()"><option value="All">All</option><option value="Submitted">Submitted</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Query">Query</option><option value="Rejected">Rejected</option><option value="Draft">Draft</option></select></div>
             <div class="col-md-3"><label class="form-label small mb-1">Agent</label><select class="form-select form-select-sm" id="cAgent" onchange="renderClaims()"></select></div>
             <div class="col-md-3"><label class="form-label small mb-1">Date</label><input type="date" class="form-control form-control-sm" id="cDate" onchange="renderClaims()"></div>
             <div class="col-md-3 text-md-end">
@@ -38,11 +38,11 @@
   </div>
 
   <div class="modal fade" id="claimModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
-        <div class="modal-header"><h5 class="modal-title fw-bold" id="cmTitle">Claim Detail (Read-Only)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-header"><h5 class="modal-title fw-bold" id="cmTitle">Claim Oversight &amp; Revision</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
         <div class="modal-body" id="cmBody"></div>
-        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+        <div class="modal-footer justify-content-between" id="cmFooter"><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
       </div>
     </div>
   </div>
@@ -73,7 +73,12 @@
       var dt = document.getElementById("cDate").value;
       return db.claims.filter(function (c) {
         if (st !== "All" && c.status !== st) return false;
-        if (ag !== "All" && c.agentId !== ag) return false;
+        if (ag !== "All") {
+          var app = c.applicationId ? db.applications.find(function (a) { return a.id === c.applicationId; }) : null;
+          var cust = PK.store.getCustomer(db, c.customerId);
+          var matchAg = c.agentId === ag || (app && app.agentId === ag) || (cust && cust.agentIds && cust.agentIds.indexOf(ag) !== -1);
+          if (!matchAg) return false;
+        }
         if (dt && c.createdAt !== dt) return false;
         return true;
       });
@@ -102,15 +107,151 @@
     function viewClaim(id) {
       var db = PK.store.loadDB();
       var c = db.claims.find(function (x) { return x.id === id; });
+      var cust = PK.store.getCustomer(db, c.customerId);
+      var ag = PK.store.getAgent(db, c.agentId);
       document.getElementById("cmTitle").textContent = "Claim " + c.id + " — " + c.policyNumber;
       document.getElementById("cmBody").innerHTML =
-        '<p><strong>Incident Date:</strong> ' + c.incidentDate + ' | <strong>Status:</strong> ' + PK.ui.statusBadge(c.status) + '</p>' +
-        '<p><strong>Description:</strong> ' + c.description + '</p>' +
-        '<p><strong>Claimed:</strong> ' + PK.ui.formatINR(c.claimedAmount) + ' | <strong>Approved:</strong> ' + PK.ui.formatINR(c.approvedAmount) + '</p>' +
+        '<div class="table-responsive mb-3">' +
+        '  <table class="table table-bordered table-sm align-middle small mb-0">' +
+        '    <tbody>' +
+        '      <tr><th class="bg-light" style="width:20%;">Claim ID</th><td><strong>' + c.id + '</strong></td><th class="bg-light" style="width:20%;">Status</th><td>' + PK.ui.statusBadge(c.status) + '</td></tr>' +
+        '      <tr><th class="bg-light">Policy Number</th><td><code>' + c.policyNumber + '</code></td><th class="bg-light">Claim Type</th><td>' + (c.claimType || "Standard") + '</td></tr>' +
+        '      <tr><th class="bg-light">Customer</th><td>' + (cust ? cust.name + ' (' + c.customerId + ')' : c.customerId) + '</td><th class="bg-light">Advisor</th><td>' + (ag ? ag.name + ' (' + c.agentId + ')' : c.agentId) + '</td></tr>' +
+        '      <tr><th class="bg-light">Claimant</th><td>' + (c.claimantName || (cust ? cust.name : "—")) + ' (' + (c.relationship || "Self") + ')</td><th class="bg-light">Incident Date &amp; Place</th><td>' + c.incidentDate + (c.incidentPlace ? ' &bull; ' + c.incidentPlace : '') + '</td></tr>' +
+        '      <tr><th class="bg-light">Claimed Amount</th><td class="fw-semibold">' + PK.ui.formatINR(c.claimedAmount) + '</td><th class="bg-light">Deductions</th><td class="text-danger fw-semibold">' + (c.deductionAmount ? PK.ui.formatINR(c.deductionAmount) : "₹0") + '</td></tr>' +
+        '      <tr><th class="bg-light">Approved Payout</th><td class="text-success fw-bold">' + PK.ui.formatINR(c.approvedAmount) + '</td><th class="bg-light">Insurer Ref No</th><td><code>' + (c.insurerRefNo || "Pending") + '</code></td></tr>' +
+        (c.detailsSummary ? '<tr><th class="bg-light">Category Details</th><td colspan="3">' + c.detailsSummary + '</td></tr>' : '') +
+        (c.deductionReason ? '<tr><th class="bg-light">Deduction / Payout Note</th><td colspan="3">' + c.deductionReason + '</td></tr>' : '') +
+        '      <tr><th class="bg-light">Description</th><td colspan="3">' + c.description + '</td></tr>' +
+        '    </tbody>' +
+        '  </table>' +
+        '</div>' +
         (c.rejectReason ? '<div class="alert alert-danger py-2 small"><strong>Reject Reason:</strong> ' + c.rejectReason + '</div>' : '') +
         '<h6 class="fw-bold">Documents</h6><div class="mb-3">' + (c.documents || []).map(function (d) { return '<span class="badge bg-light text-dark border me-1">' + d + '</span>'; }).join("") + '</div>' +
-        '<h6 class="fw-bold">Decision History</h6><ul class="small">' + (c.comments || []).map(function (m) { return '<li><strong>' + m.actor + '</strong> (' + m.time + '): ' + m.text + '</li>'; }).join("") + '</ul>';
+        '<h6 class="fw-bold">Decision &amp; Timeline History</h6><ul class="small mb-0">' + (c.comments || []).map(function (m) { return '<li><strong>' + m.actor + '</strong> (' + m.time + '): ' + m.text + '</li>'; }).join("") + '</ul>';
+
+      var foot = '<div class="d-flex flex-wrap gap-2">';
+      if (c.status !== "Settled") {
+        foot += '<button class="btn btn-sm btn-success" onclick="adminReviseClaim(\'' + c.id + '\')"><i class="bi bi-pencil-square me-1"></i>Revise / Approve Payout</button>';
+        if (c.status === "Approved") {
+          foot += '<button class="btn btn-sm btn-pk" onclick="adminSettleClaim(\'' + c.id + '\')"><i class="bi bi-check2-all me-1"></i>Mark Settled</button>';
+        }
+        foot += '<button class="btn btn-sm btn-info text-white" onclick="adminInvestigateClaim(\'' + c.id + '\')"><i class="bi bi-search me-1"></i>Under Investigation</button>';
+        foot += '<button class="btn btn-sm btn-warning" onclick="adminQueryClaim(\'' + c.id + '\')"><i class="bi bi-question-circle me-1"></i>Raise Query</button>';
+        foot += '<button class="btn btn-sm btn-danger" onclick="adminRejectClaim(\'' + c.id + '\')"><i class="bi bi-x-circle me-1"></i>Reject</button>';
+      }
+      foot += '</div><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>';
+      document.getElementById("cmFooter").innerHTML = foot;
       modal.show();
+    }
+
+    function adminReviseClaim(id) {
+      var db = PK.store.loadDB();
+      var c = db.claims.find(function (x) { return x.id === id; });
+      PK.ui.prompt("Enter revised/approved insurer payout amount (₹) for " + c.id + ":", "Admin Claim Revision", {
+        variant: "success",
+        inputLabel: "Approved Payout (₹)",
+        defaultValue: String(c.approvedAmount || c.claimedAmount),
+        okText: "Save & Approve"
+      }).then(function (val) {
+        if (val === null) return;
+        var amt = Number(val);
+        var db2 = PK.store.loadDB();
+        var cl = db2.claims.find(function (x) { return x.id === id; });
+        cl.status = "Approved";
+        cl.approvedAmount = amt;
+        cl.deductionAmount = Math.max(0, Number(cl.claimedAmount || 0) - amt);
+        cl.insurerRefNo = cl.insurerRefNo || ("INS-ADM-" + cl.id);
+        cl.comments = cl.comments || [];
+        cl.comments.push({ actor: ctx.session.name + " (Admin Oversight)", time: PK.store.nowStr(), text: "Admin revised/approved payout to " + PK.ui.formatINR(amt) + " (Ref: " + cl.insurerRefNo + ")" });
+        PK.store.addLog(db2, ctx.session.name, "Revised claim " + cl.id + " payout to " + PK.ui.formatINR(amt));
+        PK.store.saveDB(db2);
+        viewClaim(id); renderClaims();
+        PK.ui.toast("Claim " + cl.id + " revised & approved!", "success");
+      });
+    }
+
+    function adminSettleClaim(id) {
+      PK.ui.prompt("Enter NEFT/UTR payment reference for settlement:", "Mark Claim Settled", {
+        variant: "success",
+        inputLabel: "Payment Reference / UTR",
+        defaultValue: "UTR-" + Date.now().toString().slice(-8),
+        okText: "Mark Settled"
+      }).then(function (ref) {
+        if (!ref) return;
+        var db = PK.store.loadDB();
+        var cl = db.claims.find(function (x) { return x.id === id; });
+        cl.status = "Settled";
+        cl.paymentReference = ref;
+        cl.settlementDate = PK.store.todayStr();
+        cl.comments = cl.comments || [];
+        cl.comments.push({ actor: ctx.session.name + " (Admin Oversight)", time: PK.store.nowStr(), text: "Claim settled! Payment Ref: " + ref });
+        PK.store.addLog(db, ctx.session.name, "Settled claim " + cl.id + " (Ref: " + ref + ")");
+        PK.store.saveDB(db);
+        viewClaim(id); renderClaims();
+        PK.ui.toast("Claim marked Settled!", "success");
+      });
+    }
+
+    function adminInvestigateClaim(id) {
+      PK.ui.prompt("Enter investigation note:", "Mark Under Investigation", {
+        variant: "info",
+        inputLabel: "Investigation Note",
+        defaultValue: "Sent to insurer investigation team for document verification.",
+        okText: "Update Status"
+      }).then(function (note) {
+        if (!note) return;
+        var db = PK.store.loadDB();
+        var cl = db.claims.find(function (x) { return x.id === id; });
+        cl.status = "Under Investigation";
+        cl.comments = cl.comments || [];
+        cl.comments.push({ actor: ctx.session.name + " (Admin Oversight)", time: PK.store.nowStr(), text: "Marked Under Investigation: " + note });
+        PK.store.addLog(db, ctx.session.name, "Marked claim " + cl.id + " Under Investigation");
+        PK.store.saveDB(db);
+        viewClaim(id); renderClaims();
+        PK.ui.toast("Claim marked Under Investigation.", "info");
+      });
+    }
+
+    function adminQueryClaim(id) {
+      PK.ui.prompt("Enter query for customer/agent:", "Raise Admin Query", {
+        variant: "warning",
+        inputLabel: "Query Message",
+        placeholder: "Specify missing documents or clarification...",
+        okText: "Send Query"
+      }).then(function (msg) {
+        if (!msg) return;
+        var db = PK.store.loadDB();
+        var cl = db.claims.find(function (x) { return x.id === id; });
+        cl.status = "Query";
+        cl.comments = cl.comments || [];
+        cl.comments.push({ actor: ctx.session.name + " (Admin Oversight)", time: PK.store.nowStr(), text: "Admin Query: " + msg });
+        PK.store.addLog(db, ctx.session.name, "Raised query on claim " + cl.id);
+        PK.store.saveDB(db);
+        viewClaim(id); renderClaims();
+        PK.ui.toast("Query sent!", "warning");
+      });
+    }
+
+    function adminRejectClaim(id) {
+      PK.ui.prompt("Enter required rejection reason:", "Reject Claim", {
+        variant: "danger",
+        inputLabel: "Rejection Reason",
+        placeholder: "Provide a clear reason for rejection...",
+        okText: "Reject Claim"
+      }).then(function (reason) {
+        if (!reason) return;
+        var db = PK.store.loadDB();
+        var cl = db.claims.find(function (x) { return x.id === id; });
+        cl.status = "Rejected";
+        cl.rejectReason = reason;
+        cl.comments = cl.comments || [];
+        cl.comments.push({ actor: ctx.session.name + " (Admin Oversight)", time: PK.store.nowStr(), text: "Rejected by Admin: " + reason });
+        PK.store.addLog(db, ctx.session.name, "Rejected claim " + cl.id + ": " + reason);
+        PK.store.saveDB(db);
+        viewClaim(id); renderClaims();
+        PK.ui.toast("Claim rejected.", "danger");
+      });
     }
 
     function exportClaimsCSV() {
@@ -119,7 +260,11 @@
         getFiltered(db).map(function (c) { return [c.id, c.policyNumber, c.customerId, c.agentId, c.claimedAmount, c.approvedAmount, c.status]; }));
     }
 
-    if (ctx) { loadAgents(); renderClaims(); }
+    if (ctx) {
+      loadAgents();
+      renderClaims();
+      window.addEventListener("storage", function () { loadAgents(); renderClaims(); });
+    }
   </script>
 </body>
 </html>

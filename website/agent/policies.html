@@ -126,16 +126,10 @@
       var db = PK.store.loadDB();
       var p = PK.store.getPolicy(db, id);
       var c = PK.store.getCompany(db, p.companyId);
-      var e = p.eligibility || {};
       document.getElementById("pdTitle").textContent = p.planName + " (" + (c ? c.name : "") + ")";
-      document.getElementById("pdBody").innerHTML =
-        '<div class="alert alert-light border small"><strong>Eligibility Rules:</strong> Age ' + (e.minAge || 18) + '–' + (e.maxAge || 65) + ' yrs &bull; Min Income: ' + PK.ui.formatINR(e.minIncome || 0) + ' &bull; Commission Rate: <strong>' + p.commissionRate + '%</strong></div>' +
-        '<p><strong>Coverage:</strong> ' + PK.ui.formatINR(p.sumInsured) + ' | <strong>Premium:</strong> ' + PK.ui.formatINR(p.premium) + ' | <strong>Term:</strong> ' + p.term + '</p>' +
-        '<p><strong>Benefits:</strong> ' + p.benefits + '</p>' +
-        '<p><strong>Exclusions:</strong> ' + p.exclusions + '</p>' +
-        '<p><strong>Terms:</strong> ' + p.terms + '</p>';
+      document.getElementById("pdBody").innerHTML = PK.ui.renderPolicyPreviewHTML(p, c, { showCommission: true });
       document.getElementById("pdBrochureBtn").onclick = function () {
-        PK.ui.openDocumentModal("Brochure — " + p.brochure, '<h4>' + p.planName + '</h4><p>' + p.benefits + '</p><p><strong>Terms:</strong> ' + p.terms + '</p>');
+        PK.ui.openDocumentModal("Brochure — " + (p.brochure || p.planName), PK.ui.renderPolicyPreviewHTML(p, c, { showCommission: true, uid: "brochure_" + p.id }));
       };
       modal.show();
     }

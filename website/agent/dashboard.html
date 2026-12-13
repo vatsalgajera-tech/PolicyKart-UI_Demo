@@ -74,7 +74,12 @@
       var approvedApps = myApps.filter(function (a) { return a.status === "Approved"; });
       var myPayTotal = db.payments.filter(function (p) { return p.agentId === agId && p.status === "Success" && p.type === "Policy Premium" && inRange(p.date); })
         .reduce(function (s, p) { return s + Number(p.amount); }, 0);
-      var myClaims = db.claims.filter(function (c) { return c.agentId === agId && inRange(c.createdAt); });
+      var myClaims = db.claims.filter(function (c) {
+        var app = c.applicationId ? db.applications.find(function (a) { return a.id === c.applicationId; }) : null;
+        var cust = PK.store.getCustomer(db, c.customerId);
+        var isForMe = c.agentId === agId || (app && app.agentId === agId) || (cust && cust.agentIds && cust.agentIds.indexOf(agId) !== -1);
+        return isForMe && inRange(c.createdAt);
+      });
       var myLinks = db.links.filter(function (l) { return l.agentId === agId; });
       var myEarn = db.commissions.filter(function (c) { return c.agentId === agId && inRange(c.date); })
         .reduce(function (s, c) { return s + Number(c.netEarning); }, 0);
@@ -105,7 +110,7 @@
         var cust = PK.store.getCustomer(db, a.customerId);
         return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><strong>' + a.id + '</strong> — ' + (cust ? cust.name : a.customerId) + ' ' + PK.ui.statusBadge(a.status) + '<div class="small text-muted">' + PK.ui.formatINR(a.payableAmount) + ' &bull; ' + a.primaryCategory + '</div></div><a href="applications.html?review=' + a.id + '" class="btn btn-sm btn-pk">Review</a></div>';
       }).join("");
-      var openClaims = myClaims.filter(function (c) { return c.status === "Pending" || c.status === "Query"; });
+      var openClaims = myClaims.filter(function (c) { return c.status === "Pending" || c.status === "Submitted" || c.status === "Query"; });
       actionsHtml += openClaims.map(function (cl) {
         return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><strong>' + cl.id + '</strong> — Claim ' + PK.ui.statusBadge(cl.status) + '<div class="small text-muted">' + cl.policyNumber + ' &bull; ' + PK.ui.formatINR(cl.claimedAmount) + '</div></div><a href="claims.html" class="btn btn-sm btn-outline-pk">Review Claim</a></div>';
       }).join("");

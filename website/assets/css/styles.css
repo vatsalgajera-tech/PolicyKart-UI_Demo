@@ -426,10 +426,10 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
 .pk-badge-pending { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
 .pk-badge-approved, .pk-badge-active, .pk-badge-success { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
 .pk-badge-rejected, .pk-badge-failed, .pk-badge-revoked { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
-.pk-badge-suspended, .pk-badge-expired, .pk-badge-inactive { background: #e2e8f0; color: #334155; border: 1px solid #cbd5e1; }
+.pk-badge-suspended, .pk-badge-expired, .pk-badge-inactive, .pk-badge-used { background: #e2e8f0; color: #334155; border: 1px solid #cbd5e1; }
 .pk-badge-query { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
 .pk-badge-draft, .pk-badge-new { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
-.pk-badge-opened, .pk-badge-link_sent, .pk-badge-applied { background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
+.pk-badge-opened, .pk-badge-link_sent, .pk-badge-applied, .pk-badge-submitted { background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
 
 /* Modals & Blurred Backdrop */
 .modal-backdrop.show {
@@ -694,6 +694,27 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
     padding: 1rem;
     text-align: center;
   }
+  .nav-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .nav-tabs .nav-link {
+    white-space: nowrap;
+  }
+  .pk-stepper {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .pk-step {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-width: 140px;
+  }
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 @media (max-width: 575.98px) {
@@ -704,6 +725,9 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
     padding: 0.25rem 0.6rem !important;
     gap: 0.35rem !important;
     font-size: 0.75rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .pk-card {
     border-radius: 12px;
@@ -711,14 +735,21 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
   .pk-content {
     padding: 0.75rem;
   }
-  /* 2-column KPI card grid on mobile */
-  .row:has(> [class*="col-"] > .pk-kpi-card) > [class*="col-"] {
+  /* 2-column KPI & Stat card grid on mobile */
+  .row:has(> [class*="col-"] > .pk-kpi-card) > [class*="col-"],
+  .row:has(> [class*="col-"] > .pk-stat-card) > [class*="col-"] {
     flex: 0 0 50%;
     max-width: 50%;
   }
-  .pk-kpi-card {
+  .pk-kpi-card,
+  .pk-stat-card {
     padding: 0.85rem !important;
     height: 100%;
+  }
+  .pk-stat-card {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 0.5rem !important;
   }
   .pk-kpi-value {
     font-size: 1.25rem;
@@ -728,6 +759,12 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
   }
   .btn, .btn-sm {
     white-space: nowrap;
+  }
+  .modal-dialog {
+    margin: 0.5rem;
+  }
+  .pk-step {
+    flex: 1 1 100%;
   }
   .table th, .table td {
     padding: 0.55rem 0.65rem;

@@ -132,31 +132,26 @@
       var a = db.applications.find(function (x) { return x.id === appId; });
       if (a.paymentStatus !== "Success") { PK.ui.toast("Cannot approve unpaid application!", "danger"); return; }
 
-      var polNo = PK.store.generatePolicyNumber(db, a.primaryCategory);
       var today = PK.store.todayStr();
       var nextYr = (Number(today.slice(0, 4)) + 1) + today.slice(4);
+      var polNumbersMap = {};
+      var issuedNos = [];
 
-      a.status = "Approved";
-      a.policyNumber = polNo;
-      a.validFrom = today;
-      a.validTill = nextYr;
-      a.updatedAt = PK.store.nowStr();
-      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name + " (Agent)", event: "Approved! Issued Policy " + polNo + " and sent policy documents to customer." });
-
-      var cust = PK.store.getCustomer(db, a.customerId);
-      if (cust && cust.agentStatuses) cust.agentStatuses[ctx.session.id] = "Active";
-
-      // Record commission per policy in application based on actual installment premium paid
+      // Record commission & unique policy number per policy in application
       var freq = a.paymentFrequency || "Annual";
       a.policyIds.forEach(function (pid) {
         var pol = PK.store.getPolicy(db, pid);
+        var pCat = pol ? pol.category : a.primaryCategory;
+        var individualPolNo = PK.store.generatePolicyNumber(db, pCat);
+        polNumbersMap[pid] = individualPolNo;
+        issuedNos.push(individualPolNo);
         if (!pol) return;
         var paidBase = PK.store.getInstallmentPremium(pol.premium, freq);
         var calc = PK.store.calculateCommissionBreakdown(db, paidBase, pol.commissionRate);
         db.commissions.unshift({
           id: "COM-" + (501 + db.commissions.length),
           applicationId: a.id,
-          policyNumber: polNo,
+          policyNumber: individualPolNo,
           policyId: pol.id,
           companyId: pol.companyId,
           agentId: ctx.session.id,
@@ -173,11 +168,33 @@
         });
       });
 
-      PK.store.addLog(db, ctx.session.name, "Approved " + a.id + " & issued policy " + polNo);
+      a.status = "Approved";
+      a.policyNumbers = polNumbersMap;
+      a.policyNumber = issuedNos[0] || "";
+      a.validFrom = today;
+      a.validTill = nextYr;
+      a.updatedAt = PK.store.nowStr();
+      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name + " (Agent)", event: "Approved! Issued Policy No(s): " + issuedNos.join(", ") + " and sent policy documents to customer." });
+
+      var cust = PK.store.getCustomer(db, a.customerId);
+      if (cust && cust.agentStatuses) cust.agentStatuses[ctx.session.id] = "Active";
+
+      (db.links || []).forEach(function (l) {
+        if (l.customerId === a.customerId && l.agentId === a.agentId && l.status === "Active") {
+          var overlaps = (a.policyIds || []).some(function (pid) { return (l.policyIds || []).indexOf(pid) !== -1; });
+          if (overlaps) {
+            l.status = "Used";
+            l.usedAt = PK.store.nowStr();
+            l.applicationId = a.id;
+          }
+        }
+      });
+
+      PK.store.addLog(db, ctx.session.name, "Approved " + a.id + " & issued policy " + issuedNos.join(", "));
       PK.store.saveDB(db);
       revModal.hide();
       renderApps();
-      PK.ui.toast("Policy " + polNo + " issued & commission credited!", "success");
+      PK.ui.toast("Policy " + issuedNos.join(", ") + " issued & commission credited!", "success");
     }
 
     function raiseQuery(appId) {

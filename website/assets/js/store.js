@@ -1,8 +1,8 @@
 window.PK = window.PK || {};
 
 (function () {
-  var DB_KEY = "policykart_db_v1";
-  var SESSION_KEY = "policykart_session_v1";
+  var DB_KEY = "policykart_db_v2";
+  var SESSION_KEY = "policykart_session_v2";
 
   function loadDB() {
     var raw = localStorage.getItem(DB_KEY);

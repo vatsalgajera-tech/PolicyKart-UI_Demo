@@ -37,20 +37,36 @@
 
   <!-- Apply for Claim Modal -->
   <div class="modal fade" id="newClaimModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content">
-        <form onsubmit="submitClaim(event, 'Pending')">
+        <form onsubmit="submitClaim(event, 'Submitted')">
           <div class="modal-header"><h5 class="modal-title fw-bold">Apply for Insurance Claim</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
           <div class="modal-body">
             <div class="row g-3">
-              <div class="col-md-6"><label class="form-label small fw-medium">Select Active Policy *</label><select class="form-select" id="clPolicy" required></select></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Select Active Policy *</label><select class="form-select" id="clPolicy" onchange="renderClaimTypeFields()" required></select></div>
               <div class="col-md-3"><label class="form-label small fw-medium">Incident Date *</label><input type="date" class="form-control" id="clDate" required></div>
               <div class="col-md-3"><label class="form-label small fw-medium">Claim Amount (₹) *</label><input type="number" class="form-control" id="clAmount" required></div>
-              <div class="col-12"><label class="form-label small fw-medium">Incident Description *</label><textarea class="form-control" rows="3" id="clDesc" required></textarea></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Claimant Name *</label><input type="text" class="form-control" id="clClaimant" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Relationship to Policyholder *</label><select class="form-select" id="clRelation"><option>Self</option><option>Nominee (Spouse/Child/Parent)</option><option>Family Member</option><option>Legal Heir</option></select></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Incident Place / City *</label><input type="text" class="form-control" id="clPlace" placeholder="e.g. Mumbai" required></div>
+
+              <!-- Dynamic Category-Specific Fields -->
+              <div class="col-12" id="clDynamicFields"></div>
+
+              <div class="col-12"><label class="form-label small fw-medium">Incident Description *</label><textarea class="form-control" rows="2" id="clDesc" required></textarea></div>
+
+              <div class="col-md-4"><label class="form-label small fw-medium">Settlement Mode</label><select class="form-select" id="clSettleMode"><option>Bank Account (NEFT/IMPS)</option><option>Cashless (Hospital/Garage)</option></select></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">Bank Account Number</label><input type="text" class="form-control" id="clBankAcc" placeholder="Account Number"></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">IFSC Code</label><input type="text" class="form-control" id="clIfsc" placeholder="e.g. HDFC0000123"></div>
+
+              <div class="col-12" id="clDocChecklist"></div>
               <div class="col-12">
-                <label class="form-label small fw-medium">Upload Supporting Documents (PDF/JPG/PNG)</label>
+                <label class="form-label small fw-medium">Upload Supporting Documents (PDF/JPG/PNG) *</label>
                 <input type="file" class="form-control" id="clFiles" multiple accept=".pdf,.jpg,.png" onchange="pickClFiles(this)">
                 <div class="form-text text-success" id="clFileLbl">Accepted formats: PDF, JPG, PNG</div>
+              </div>
+              <div class="col-12">
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="clDecl" required><label class="form-check-label small" for="clDecl">I declare that the above claim details and uploaded documents are true and accurate. I understand final claim settlement is subject to insurer verification.</label></div>
               </div>
             </div>
           </div>
@@ -84,17 +100,53 @@
     var trackModal = new bootstrap.Modal(document.getElementById("trackClModal"));
     var uploadedClDocs = [];
 
+    function getClaimableItems(db, cid) {
+      var today = PK.store.todayStr();
+      var activeApps = db.applications.filter(function (a) {
+        return a.customerId === cid && a.status === "Approved" && (!a.validTill || a.validTill >= today);
+      });
+      var items = [];
+      activeApps.forEach(function (a) {
+        (a.policyIds || []).forEach(function (pid, idx) {
+          var pol = PK.store.getPolicy(db, pid) || {};
+          var polNo = (a.policyNumbers && a.policyNumbers[pid]) || (idx === 0 ? a.policyNumber : a.policyNumber + "-" + (idx + 1));
+          var used = db.claims.filter(function (c) {
+            var matchPol = (c.applicationId === a.id && c.policyId === pid) || (c.policyNumber === polNo && (!c.policyId || c.policyId === pid));
+            return matchPol && (c.status === "Approved" || c.status === "Settled");
+          }).reduce(function (s, c) { return s + Number(c.approvedAmount || 0); }, 0);
+          var rem = Math.max(0, Number(pol.sumInsured || 0) - used);
+          var existingClaim = db.claims.find(function (c) {
+            var matchPol = (c.applicationId === a.id && c.policyId === pid) || (c.policyNumber === polNo && (!c.policyId || c.policyId === pid));
+            return matchPol && c.status !== "Draft" && c.status !== "Rejected";
+          });
+          items.push({
+            app: a,
+            policy: pol,
+            policyId: pid,
+            policyNumber: polNo,
+            remaining: rem,
+            alreadyClaimed: !!existingClaim,
+            existingClaim: existingClaim
+          });
+        });
+      });
+      return items;
+    }
+
     function render() {
       var db = PK.store.loadDB();
       var cid = ctx.session.id;
-      var activeApps = db.applications.filter(function (a) { return a.customerId === cid && a.status === "Approved"; });
+      var items = getClaimableItems(db, cid);
 
-      document.getElementById("claimableRow").innerHTML = activeApps.length ? activeApps.map(function (a) {
-        var pol = PK.store.getPolicy(db, a.policyIds[0]) || {};
-        var used = db.claims.filter(function (c) { return c.policyNumber === a.policyNumber && c.status === "Approved"; })
-          .reduce(function (s, c) { return s + Number(c.approvedAmount || 0); }, 0);
-        var rem = Math.max(0, Number(pol.sumInsured || 0) - used);
-        return '<div class="col-md-4"><div class="pk-card p-3"><div class="small text-muted"><code>' + a.policyNumber + '</code></div><div class="fw-bold">' + (pol.planName || a.primaryCategory) + '</div><div class="small mt-1">Claimable Balance: <strong class="text-success">' + PK.ui.formatINR(rem) + '</strong></div></div></div>';
+      document.getElementById("claimableRow").innerHTML = items.length ? items.map(function (it) {
+        return (
+          '<div class="col-md-4"><div class="pk-card p-3 h-100 ' + (it.alreadyClaimed ? 'opacity-75 bg-light' : '') + '">' +
+          '  <div class="d-flex justify-content-between align-items-center mb-1"><code>' + it.policyNumber + '</code><span class="badge bg-success-subtle text-success">' + (it.policy.category || it.app.primaryCategory) + '</span></div>' +
+          '  <div class="fw-bold">' + (it.policy.planName || it.app.primaryCategory) + '</div>' +
+          '  <div class="small mt-1">Claimable Balance: <strong class="text-success">' + PK.ui.formatINR(it.remaining) + '</strong></div>' +
+          (it.alreadyClaimed ? '<div class="mt-2"><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-lock me-1"></i>Claim Already Submitted (' + it.existingClaim.id + ')</span></div>' : '') +
+          '</div></div>'
+        );
       }).join("") : '<div class="col-12"><div class="alert alert-info small">You need at least one Approved active policy to raise a claim.</div></div>';
 
       var claims = db.claims.filter(function (c) { return c.customerId === cid; });
@@ -109,27 +161,80 @@
           '  <td>' + PK.ui.statusBadge(c.status) + '</td>' +
           '  <td class="text-end">' +
           '    <button class="btn btn-sm btn-outline-pk me-1" onclick="trackClaim(\'' + c.id + '\')">Track</button>' +
-          (c.status === "Query" ? '<button class="btn btn-sm btn-warning" onclick="trackClaim(\'' + c.id + '\')">Respond to Query</button>' : '') +
+          (c.status === "Query" || c.status === "Query Raised" ? '<button class="btn btn-sm btn-warning" onclick="trackClaim(\'' + c.id + '\')">Respond to Query</button>' : '') +
           '  </td>' +
           '</tr>'
         );
       }).join("") : '<tr><td colspan="7" class="text-center text-muted py-4">No claims submitted yet.</td></tr>';
     }
 
+    function renderClaimTypeFields() {
+      var db = PK.store.loadDB();
+      var val = document.getElementById("clPolicy").value || "";
+      var parts = val.split("::");
+      var pol = PK.store.getPolicy(db, parts[1]) || {};
+      var cat = pol.category || "Health";
+      var wrap = document.getElementById("clDynamicFields");
+      var docWrap = document.getElementById("clDocChecklist");
+
+      if (cat === "Health") {
+        wrap.innerHTML =
+          '<div class="p-3 rounded bg-light border">' +
+          '  <div class="fw-bold small text-teal mb-2"><i class="bi bi-hospital me-1"></i>Health Claim Details</div>' +
+          '  <div class="row g-2">' +
+          '    <div class="col-md-3"><label class="form-label small">Claim Type</label><select class="form-select form-select-sm" id="clSubType"><option>Cashless</option><option>Reimbursement</option></select></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Patient Name *</label><input type="text" class="form-control form-control-sm" id="clExtra1" value="' + ctx.session.name + '" required></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Hospital Name &amp; City *</label><input type="text" class="form-control form-control-sm" id="clExtra2" placeholder="e.g. Apollo Hospital, Mumbai" required></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Diagnosis / Ailment *</label><input type="text" class="form-control form-control-sm" id="clExtra3" placeholder="e.g. Appendicitis Surgery" required></div>' +
+          '  </div>' +
+          '</div>';
+        docWrap.innerHTML = '<div class="alert alert-light border small mb-0"><strong>Required Documents (Health):</strong> Pre-authorisation Form / Health Card, Discharge Summary, Final &amp; Itemised Hospital Bills, Payment Receipts, Doctor Prescriptions, Investigation Reports, KYC &amp; Cancelled Cheque.</div>';
+      } else if (cat === "Vehicle") {
+        wrap.innerHTML =
+          '<div class="p-3 rounded bg-light border">' +
+          '  <div class="fw-bold small text-teal mb-2"><i class="bi bi-car-front me-1"></i>Vehicle Claim Details</div>' +
+          '  <div class="row g-2">' +
+          '    <div class="col-md-3"><label class="form-label small">Claim Type</label><select class="form-select form-select-sm" id="clSubType"><option>Own Damage</option><option>Third-Party</option><option>Theft</option></select></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Vehicle Reg. Number *</label><input type="text" class="form-control form-control-sm" id="clExtra1" placeholder="e.g. MH12AB4521" required></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Driver Name &amp; DL No *</label><input type="text" class="form-control form-control-sm" id="clExtra2" placeholder="Name / DL No" required></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Preferred Garage / FIR No</label><input type="text" class="form-control form-control-sm" id="clExtra3" placeholder="Garage name / FIR if any"></div>' +
+          '  </div>' +
+          '</div>';
+        docWrap.innerHTML = '<div class="alert alert-light border small mb-0"><strong>Required Documents (Vehicle):</strong> Damage Photos, RC Copy, Valid Driving Licence, FIR (for theft/third-party injury), Repair Estimate &amp; Final Bill, Policy Copy.</div>';
+      } else {
+        wrap.innerHTML =
+          '<div class="p-3 rounded bg-light border">' +
+          '  <div class="fw-bold small text-teal mb-2"><i class="bi bi-heart-pulse me-1"></i>Life Claim Details</div>' +
+          '  <div class="row g-2">' +
+          '    <div class="col-md-3"><label class="form-label small">Claim Type</label><select class="form-select form-select-sm" id="clSubType"><option>Death Claim</option><option>Maturity / Survival</option><option>Critical Illness Rider</option></select></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Insured / Deceased Name *</label><input type="text" class="form-control form-control-sm" id="clExtra1" value="' + ctx.session.name + '" required></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Cause (Natural/Accident/Illness)</label><input type="text" class="form-control form-control-sm" id="clExtra2" placeholder="Cause of event"></div>' +
+          '    <div class="col-md-3"><label class="form-label small">Hospital / FIR Details (if any)</label><input type="text" class="form-control form-control-sm" id="clExtra3" placeholder="Hospital / FIR"></div>' +
+          '  </div>' +
+          '</div>';
+        docWrap.innerHTML = '<div class="alert alert-light border small mb-0"><strong>Payout Rule (Life):</strong> Fixed Sum Assured (' + PK.ui.formatINR(pol.sumInsured || 0) + ') + applicable bonus, less any policy loan. No amount negotiation.<br><strong>Required Documents:</strong> Death Certificate / Medical Summary, Nominee ID &amp; Address Proof, Original Policy Bond, FIR &amp; Post-Mortem (if accidental), Cancelled Cheque.</div>';
+        if (pol.sumInsured) document.getElementById("clAmount").value = pol.sumInsured;
+      }
+    }
+
     function openClaimForm(prePol) {
       var db = PK.store.loadDB();
-      var activeApps = db.applications.filter(function (a) { return a.customerId === ctx.session.id && a.status === "Approved"; });
-      if (!activeApps.length) { PK.ui.toast("No active policies available to claim against.", "warning"); return; }
-      document.getElementById("clPolicy").innerHTML = activeApps.map(function (a) {
-        var p = PK.store.getPolicy(db, a.policyIds[0]);
-        return '<option value="' + a.id + '">' + a.policyNumber + ' — ' + (p ? p.planName : a.primaryCategory) + '</option>';
+      var items = getClaimableItems(db, ctx.session.id).filter(function (it) { return !it.alreadyClaimed; });
+      if (!items.length) {
+        PK.ui.alert("All your active policies either already have a submitted claim or no active policies are available.", "No Eligible Policy for New Claim", "warning");
+        return;
+      }
+      document.getElementById("clPolicy").innerHTML = items.map(function (it) {
+        return '<option value="' + it.app.id + '::' + it.policyId + '">' + it.policyNumber + ' — ' + (it.policy.planName || it.app.primaryCategory) + ' (Bal: ' + PK.ui.formatINR(it.remaining) + ')</option>';
       }).join("");
       if (prePol) {
-        var m = activeApps.find(function (a) { return a.policyNumber === prePol; });
-        if (m) document.getElementById("clPolicy").value = m.id;
+        var m = items.find(function (it) { return it.policyNumber === prePol; });
+        if (m) document.getElementById("clPolicy").value = m.app.id + "::" + m.policyId;
       }
+      document.getElementById("clClaimant").value = ctx.session.name;
       document.getElementById("clDate").value = PK.store.todayStr();
       uploadedClDocs = [];
+      renderClaimTypeFields();
       newModal.show();
     }
 
@@ -149,35 +254,79 @@
     function submitClaim(e, targetStatus) {
       if (e) e.preventDefault();
       var db = PK.store.loadDB();
-      var appId = document.getElementById("clPolicy").value;
-      var app = db.applications.find(function (a) { return a.id === appId; });
+      var val = document.getElementById("clPolicy").value || "";
+      var parts = val.split("::");
+      var appId = parts[0];
+      var polId = parts[1];
+      var items = getClaimableItems(db, ctx.session.id);
+      var item = items.find(function (it) { return it.app.id === appId && it.policyId === polId; });
+      if (!item) { PK.ui.alert("Selected policy is not active or has expired.", "Policy Inactive", "danger"); return; }
+
+      var app = item.app;
+      var polNo = item.policyNumber;
+      var incDate = document.getElementById("clDate").value;
       var amt = Number(document.getElementById("clAmount").value);
       var desc = document.getElementById("clDesc").value.trim();
-      if (!amt || !desc) { PK.ui.toast("Fill amount and description.", "warning"); return; }
+      if (!amt || !desc || !incDate) { PK.ui.toast("Fill incident date, amount, and description.", "warning"); return; }
+
+      // Automatic Eligibility Checks
+      if (app.validFrom && incDate < app.validFrom) {
+        PK.ui.alert("Incident date (" + incDate + ") is before the policy start date (" + app.validFrom + ").", "Outside Policy Period", "danger");
+        return;
+      }
+      if (app.validTill && incDate > app.validTill) {
+        PK.ui.alert("Incident date (" + incDate + ") is after the policy expiry date (" + app.validTill + ").", "Policy Expired", "danger");
+        return;
+      }
+      if (amt > item.remaining) {
+        PK.ui.alert("Claimed amount (" + PK.ui.formatINR(amt) + ") exceeds remaining sum insured (" + PK.ui.formatINR(item.remaining) + ").", "Exceeds Sum Insured", "danger");
+        return;
+      }
+      var dup = db.claims.find(function (c) {
+        var matchPol = (c.applicationId === app.id && c.policyId === polId) || (c.policyNumber === polNo && (!c.policyId || c.policyId === polId));
+        return matchPol && c.status !== "Draft" && c.status !== "Rejected";
+      });
+      if (dup) {
+        PK.ui.alert("A claim (" + dup.id + " — " + dup.status + ") has already been submitted for policy " + polNo + ". You cannot apply for another claim on this policy.", "Claim Already Submitted", "warning");
+        return;
+      }
 
       var cid = PK.store.nextId(db, "claimCounter", "CLM");
+      var subTypeEl = document.getElementById("clSubType");
+      var ex1 = document.getElementById("clExtra1");
+      var ex2 = document.getElementById("clExtra2");
+      var ex3 = document.getElementById("clExtra3");
       db.claims.unshift({
         id: cid,
         applicationId: app.id,
-        policyNumber: app.policyNumber,
-        policyId: app.policyIds[0],
+        policyNumber: polNo,
+        policyId: polId,
         customerId: ctx.session.id,
         agentId: app.agentId,
-        incidentDate: document.getElementById("clDate").value,
+        claimType: subTypeEl ? subTypeEl.value : item.policy.category,
+        claimantName: document.getElementById("clClaimant").value.trim(),
+        relationship: document.getElementById("clRelation").value,
+        incidentDate: incDate,
+        incidentPlace: document.getElementById("clPlace").value.trim(),
+        detailsSummary: [ex1 ? ex1.value : "", ex2 ? ex2.value : "", ex3 ? ex3.value : ""].filter(Boolean).join(" | "),
+        settlementMode: document.getElementById("clSettleMode").value,
+        bankAccount: document.getElementById("clBankAcc").value.trim(),
+        ifsc: document.getElementById("clIfsc").value.trim().toUpperCase(),
         description: desc,
         claimedAmount: amt,
         approvedAmount: 0,
         status: targetStatus,
+        insurerRefNo: "",
         rejectReason: "",
-        documents: uploadedClDocs.length ? uploadedClDocs : ["Claim_Evidence.pdf"],
-        comments: [{ actor: ctx.session.name, time: PK.store.nowStr(), text: targetStatus === "Draft" ? "Saved claim as Draft." : "Submitted claim for agent review." }],
+        documents: uploadedClDocs.length ? uploadedClDocs : ["Claim_Form_KYC.pdf"],
+        comments: [{ actor: ctx.session.name, time: PK.store.nowStr(), text: targetStatus === "Draft" ? "Saved claim as Draft." : "Submitted claim with documents for agent review & insurer forwarding." }],
         createdAt: PK.store.todayStr()
       });
-      PK.store.addLog(db, ctx.session.name, (targetStatus === "Draft" ? "Saved draft claim " : "Submitted claim ") + cid);
+      PK.store.addLog(db, ctx.session.name, (targetStatus === "Draft" ? "Saved draft claim " : "Submitted claim ") + cid + " for " + polNo);
       PK.store.saveDB(db);
       newModal.hide();
       render();
-      PK.ui.toast("Claim " + cid + " " + (targetStatus === "Draft" ? "saved as draft" : "submitted to Agent") + "!", "success");
+      PK.ui.toast("Claim " + cid + " " + (targetStatus === "Draft" ? "saved as draft" : "submitted for review") + "!", "success");
     }
 
     function trackClaim(id) {
@@ -185,7 +334,13 @@
       var c = db.claims.find(function (x) { return x.id === id; });
       document.getElementById("tcTitle").textContent = "Claim " + c.id + " (" + c.status + ")";
       var html =
-        '<p><strong>Policy:</strong> <code>' + c.policyNumber + '</code> | <strong>Claimed:</strong> ' + PK.ui.formatINR(c.claimedAmount) + ' | <strong>Approved:</strong> ' + PK.ui.formatINR(c.approvedAmount) + '</p>' +
+        '<p><strong>Policy:</strong> <code>' + c.policyNumber + '</code> &bull; <strong>Type:</strong> ' + (c.claimType || "Standard") + (c.insurerRefNo ? ' &bull; <strong>Insurer Ref:</strong> <code>' + c.insurerRefNo + '</code>' : '') + '</p>' +
+        '<div class="row g-2 bg-light rounded p-2 mb-3 small">' +
+        '  <div class="col-4"><div class="text-muted">Claimed</div><strong>' + PK.ui.formatINR(c.claimedAmount) + '</strong></div>' +
+        '  <div class="col-4"><div class="text-muted">Deductions</div><strong class="text-danger">' + (c.deductionAmount ? PK.ui.formatINR(c.deductionAmount) : "₹0") + '</strong></div>' +
+        '  <div class="col-4"><div class="text-muted">Approved</div><strong class="text-success">' + PK.ui.formatINR(c.approvedAmount) + '</strong></div>' +
+        '</div>' +
+        (c.deductionReason ? '<p class="small text-muted"><strong>Deduction / Settlement Note:</strong> ' + c.deductionReason + '</p>' : '') +
         '<p><strong>Description:</strong> ' + c.description + '</p>' +
         '<div class="pk-timeline mb-3">' + (c.comments || []).map(function (m) {
           return '<div class="pk-timeline-item"><span class="pk-timeline-dot"></span><div class="small fw-semibold">' + m.text + '</div><div class="small text-muted">' + m.actor + ' &bull; ' + m.time + '</div></div>';

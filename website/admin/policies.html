@@ -392,12 +392,8 @@
       var db = PK.store.loadDB();
       var p = PK.store.getPolicy(db, id);
       var comp = PK.store.getCompany(db, p.companyId);
-      document.getElementById("pvTitle").textContent = p.planName;
-      document.getElementById("pvBody").innerHTML =
-        '<p><strong>Company:</strong> ' + (comp ? comp.name : "") + ' | <strong>Category:</strong> ' + p.category + ' | <strong>Commission:</strong> ' + p.commissionRate + '%</p>' +
-        '<p><strong>Coverage:</strong> ' + PK.ui.formatINR(p.sumInsured) + ' | <strong>Premium:</strong> ' + PK.ui.formatINR(p.premium) + ' | <strong>Term:</strong> ' + p.term + '</p>' +
-        '<p><strong>Benefits:</strong> ' + p.benefits + '</p><p><strong>Exclusions:</strong> ' + p.exclusions + '</p><p><strong>Terms:</strong> ' + p.terms + '</p>' +
-        '<p><strong>Brochure:</strong> ' + p.brochure + '</p>';
+      document.getElementById("pvTitle").textContent = p.planName + " — " + (comp ? comp.name : "");
+      document.getElementById("pvBody").innerHTML = PK.ui.renderPolicyPreviewHTML(p, comp, { showCommission: true });
       viewModal.show();
     }
 

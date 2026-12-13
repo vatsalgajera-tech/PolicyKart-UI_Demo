@@ -97,7 +97,8 @@
     function filterByPeriod(dateStr, period) {
       if (!dateStr || period === "all") return true;
       var d = dateStr.slice(0, 10);
-      if (period === "month") return d.startsWith("2026-12");
+      var curMonth = PK.store.todayStr().slice(0, 7);
+      if (period === "month") return d.startsWith(curMonth);
       if (period === "today") return d === PK.store.todayStr();
       return true;
     }
@@ -117,7 +118,7 @@
         { title: "Agents", val: db.agents.length, sub: db.agents.filter(function (a) { return a.status === "Pending"; }).length + " pending", icon: "bi-person-badge", bg: "bg-primary-subtle text-primary", href: "agents.html" },
         { title: "Customers", val: db.customers.length, sub: "Across all agents", icon: "bi-people", bg: "bg-info-subtle text-info", href: "customers.html" },
         { title: "Applications", val: apps.length, sub: apps.filter(function (a) { return a.status === "Pending"; }).length + " pending review", icon: "bi-file-earmark-text", bg: "bg-warning-subtle text-warning-emphasis", href: "applications.html" },
-        { title: "Claims", val: claims.length, sub: claims.filter(function (c) { return c.status === "Pending"; }).length + " open", icon: "bi-clipboard2-pulse", bg: "bg-danger-subtle text-danger", href: "claims.html" },
+        { title: "Claims", val: claims.length, sub: claims.filter(function (c) { return c.status === "Pending" || c.status === "Submitted" || c.status === "Query"; }).length + " open", icon: "bi-clipboard2-pulse", bg: "bg-danger-subtle text-danger", href: "claims.html" },
         { title: "Premium Collected", val: PK.ui.formatINR(premiumCollected), sub: "Successful payments", icon: "bi-currency-rupee", bg: "bg-success-subtle text-success", href: "payments.html" },
         { title: "Platform Revenue", val: PK.ui.formatINR(regFees + platCharges), sub: "Reg fees + charges", icon: "bi-graph-up-arrow", bg: "bg-success-subtle text-success", href: "revenue.html" }
       ];
@@ -139,12 +140,16 @@
         return '<tr><td><div class="fw-semibold">' + a.name + '</div><div class="small text-muted">' + a.email + '</div></td><td>' + a.companies.length + ' selected</td><td>' + (a.feePaid ? PK.ui.statusBadge("Success") : PK.ui.statusBadge("Pending")) + '</td><td class="text-end"><a href="agents.html?inspect=' + a.id + '" class="btn btn-sm btn-pk">Verify Now</a></td></tr>';
       }).join("") : '<tr><td colspan="4" class="text-center text-muted py-3">No pending agents</td></tr>';
 
-      // Top Agents
+      // Top Agents (count individual policies sold & actual collected premium)
       var agentRows = db.agents.filter(function (a) { return a.status === "Approved"; }).map(function (a) {
-        var sold = db.applications.filter(function (ap) { return ap.agentId === a.id && ap.status === "Approved"; });
-        var prem = sold.reduce(function (s, ap) { return s + Number(ap.payableAmount || 0); }, 0);
-        return { agent: a, count: sold.length, prem: prem };
-      }).sort(function (x, y) { return y.prem - x.prem; });
+        var sold = db.applications.filter(function (ap) { return ap.agentId === a.id && ap.status === "Approved" && filterByPeriod(ap.submittedAt, period); });
+        var polCount = sold.reduce(function (s, ap) { return s + (ap.policyIds ? ap.policyIds.length : 1); }, 0);
+        var payPrem = db.payments.filter(function (p) { return p.agentId === a.id && p.type === "Policy Premium" && p.status === "Success" && filterByPeriod(p.date, period); })
+          .reduce(function (s, p) { return s + Number(p.amount || 0); }, 0);
+        var appPrem = sold.reduce(function (s, ap) { return s + Number(ap.payableAmount || 0); }, 0);
+        var prem = Math.max(payPrem, appPrem);
+        return { agent: a, count: polCount, prem: prem };
+      }).sort(function (x, y) { return y.prem - x.prem || y.count - x.count; });
 
       document.getElementById("topAgentsBody").innerHTML = agentRows.map(function (r) {
         return '<tr><td><div class="fw-semibold">' + r.agent.name + '</div><div class="small text-muted">' + r.agent.agencyName + '</div></td><td>' + r.count + '</td><td class="fw-semibold">' + PK.ui.formatINR(r.prem) + '</td><td>' + PK.ui.statusBadge(r.agent.status) + '</td></tr>';
@@ -200,7 +205,10 @@
       PK.ui.toast("CSV Report exported!", "success");
     }
 
-    if (ctx) renderDashboard();
+    if (ctx) {
+      renderDashboard();
+      window.addEventListener("storage", function () { renderDashboard(); });
+    }
   </script>
 </body>
 </html>

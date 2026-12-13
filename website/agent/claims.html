@@ -14,9 +14,10 @@
     <div class="pk-main">
       <header class="pk-topbar" id="pkTopbar"></header>
       <main class="pk-content">
+        <div id="claimNotifyBanner"></div>
         <div class="pk-card p-3 mb-3 d-flex gap-2 flex-wrap">
           <select class="form-select form-select-sm" style="width:auto;" id="cStatus" onchange="render()">
-            <option value="All">All Statuses</option><option value="Pending">Pending</option><option value="Query">Query</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option>
+            <option value="All">All Statuses</option><option value="Submitted">Submitted (New)</option><option value="Pending">Pending</option><option value="Query">Query</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option>
           </select>
           <input type="date" class="form-control form-control-sm" style="width:auto;" id="cDate" onchange="render()">
         </div>
@@ -54,8 +55,32 @@
       var db = PK.store.loadDB();
       var st = document.getElementById("cStatus").value;
       var dt = document.getElementById("cDate").value;
+      var newClaims = db.claims.filter(function (c) {
+        var app = c.applicationId ? db.applications.find(function (a) { return a.id === c.applicationId; }) : null;
+        var cust = PK.store.getCustomer(db, c.customerId);
+        var isForMe = c.agentId === ctx.session.id || (app && app.agentId === ctx.session.id) || (cust && cust.agentIds && cust.agentIds.indexOf(ctx.session.id) !== -1);
+        return isForMe && (c.status === "Submitted" || c.status === "Pending");
+      });
+      var bannerEl = document.getElementById("claimNotifyBanner");
+      if (bannerEl) {
+        bannerEl.innerHTML = newClaims.length
+          ? '<div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">' +
+            '  <div><i class="bi bi-bell-fill me-2"></i><strong>' + newClaims.length + ' New Claim Notification(s):</strong> ' +
+            newClaims.map(function (nc) {
+              var cust = PK.store.getCustomer(db, nc.customerId);
+              return (cust ? cust.name : nc.customerId) + ' (<code>' + nc.policyNumber + '</code>)';
+            }).join(", ") +
+            '  </div>' +
+            '  <button class="btn btn-sm btn-warning fw-semibold" onclick="openClaim(\'' + newClaims[0].id + '\')">Review Latest Claim</button>' +
+            '</div>'
+          : '';
+      }
+
       var list = db.claims.filter(function (c) {
-        if (c.agentId !== ctx.session.id) return false;
+        var app = c.applicationId ? db.applications.find(function (a) { return a.id === c.applicationId; }) : null;
+        var cust = PK.store.getCustomer(db, c.customerId);
+        var isForMe = c.agentId === ctx.session.id || (app && app.agentId === ctx.session.id) || (cust && cust.agentIds && cust.agentIds.indexOf(ctx.session.id) !== -1);
+        if (!isForMe) return false;
         if (st !== "All" && c.status !== st) return false;
         if (dt && c.createdAt !== dt) return false;
         return true;
@@ -71,44 +96,112 @@
       var c = db.claims.find(function (x) { return x.id === id; });
       var cust = PK.store.getCustomer(db, c.customerId);
       document.getElementById("cmTitle").textContent = "Claim " + c.id + " — " + (cust ? cust.name : "");
+      var pol = PK.store.getPolicy(db, c.policyId) || {};
+      var cat = pol.category || "Health";
+      var canDecide = ["Pending", "Submitted", "Query", "Query Raised", "Documents Under Review", "Sent to Insurer"].indexOf(c.status) !== -1;
+
+      var calcHtml = "";
+      if (canDecide) {
+        if (cat === "Vehicle") {
+          calcHtml =
+            '<div class="p-3 rounded bg-light border mb-3" id="settleCalcBox">' +
+            '  <h6 class="fw-bold text-teal mb-2"><i class="bi bi-calculator me-1"></i>Vehicle Claim Settlement Breakdown (Max IDV: ' + PK.ui.formatINR(pol.sumInsured || c.claimedAmount) + ')</h6>' +
+            '  <div class="row g-2 small">' +
+            '    <div class="col-md-4"><label class="form-label">Surveyor Assessed (₹)</label><input type="number" class="form-control form-control-sm" id="scBase" value="' + c.claimedAmount + '" oninput="recalcSettle(\'Vehicle\', ' + (pol.sumInsured || c.claimedAmount) + ')"></div>' +
+            '    <div class="col-md-4"><label class="form-label">Depreciation (₹)</label><input type="number" class="form-control form-control-sm" id="scDed1" value="0" oninput="recalcSettle(\'Vehicle\', ' + (pol.sumInsured || c.claimedAmount) + ')"></div>' +
+            '    <div class="col-md-4"><label class="form-label">Compulsory Deductible (₹)</label><input type="number" class="form-control form-control-sm" id="scDed2" value="1000" oninput="recalcSettle(\'Vehicle\', ' + (pol.sumInsured || c.claimedAmount) + ')"></div>' +
+            '    <div class="col-md-6"><label class="form-label">Deduction Reason</label><input type="text" class="form-control form-control-sm" id="scReason" value="Standard parts depreciation &amp; compulsory deductible"></div>' +
+            '    <div class="col-md-6"><label class="form-label fw-bold text-success">Net Approved Payout (₹)</label><input type="number" class="form-control form-control-sm fw-bold text-success" id="scNet" value="' + Math.max(0, c.claimedAmount - 1000) + '"></div>' +
+            '  </div>' +
+            '</div>';
+        } else if (cat === "Life") {
+          var sa = pol.sumInsured || c.claimedAmount;
+          calcHtml =
+            '<div class="p-3 rounded bg-light border mb-3" id="settleCalcBox">' +
+            '  <h6 class="fw-bold text-teal mb-2"><i class="bi bi-calculator me-1"></i>Life Claim Settlement Breakdown (Fixed Sum Assured: ' + PK.ui.formatINR(sa) + ')</h6>' +
+            '  <div class="row g-2 small">' +
+            '    <div class="col-md-4"><label class="form-label">Sum Assured (₹)</label><input type="number" class="form-control form-control-sm" id="scBase" value="' + sa + '" readonly></div>' +
+            '    <div class="col-md-4"><label class="form-label">Accrued Bonus (+ ₹)</label><input type="number" class="form-control form-control-sm" id="scDed1" value="0" oninput="recalcSettle(\'Life\', ' + sa + ')"></div>' +
+            '    <div class="col-md-4"><label class="form-label">Policy Loan Deducted (- ₹)</label><input type="number" class="form-control form-control-sm" id="scDed2" value="0" oninput="recalcSettle(\'Life\', ' + sa + ')"></div>' +
+            '    <div class="col-md-6"><label class="form-label">Payout Mode / Notes</label><input type="text" class="form-control form-control-sm" id="scReason" value="Full Sum Assured (Lump Sum / Instalment as opted)"></div>' +
+            '    <div class="col-md-6"><label class="form-label fw-bold text-success">Net Nominee Payout (₹)</label><input type="number" class="form-control form-control-sm fw-bold text-success" id="scNet" value="' + sa + '"></div>' +
+            '  </div>' +
+            '</div>';
+        } else {
+          calcHtml =
+            '<div class="p-3 rounded bg-light border mb-3" id="settleCalcBox">' +
+            '  <h6 class="fw-bold text-teal mb-2"><i class="bi bi-calculator me-1"></i>Health Claim Settlement Breakdown (Max SI: ' + PK.ui.formatINR(pol.sumInsured || c.claimedAmount) + ')</h6>' +
+            '  <div class="row g-2 small">' +
+            '    <div class="col-md-3"><label class="form-label">Total Bill (₹)</label><input type="number" class="form-control form-control-sm" id="scBase" value="' + c.claimedAmount + '" oninput="recalcSettle(\'Health\', ' + (pol.sumInsured || c.claimedAmount) + ')"></div>' +
+            '    <div class="col-md-3"><label class="form-label">Non-Payable (₹)</label><input type="number" class="form-control form-control-sm" id="scDed1" value="0" oninput="recalcSettle(\'Health\', ' + (pol.sumInsured || c.claimedAmount) + ')"></div>' +
+            '    <div class="col-md-3"><label class="form-label">Room-Rent / Co-Pay (₹)</label><input type="number" class="form-control form-control-sm" id="scDed2" value="0" oninput="recalcSettle(\'Health\', ' + (pol.sumInsured || c.claimedAmount) + ')"></div>' +
+            '    <div class="col-md-3"><label class="form-label fw-bold text-success">Net Approved (₹)</label><input type="number" class="form-control form-control-sm fw-bold text-success" id="scNet" value="' + c.claimedAmount + '"></div>' +
+            '    <div class="col-12"><label class="form-label">Deduction Reason</label><input type="text" class="form-control form-control-sm" id="scReason" value="Non-payable consumables / co-pay as per policy wording"></div>' +
+            '  </div>' +
+            '</div>';
+        }
+      }
+
       document.getElementById("cmBody").innerHTML =
-        '<p><strong>Policy:</strong> <code>' + c.policyNumber + '</code> &bull; <strong>Incident Date:</strong> ' + c.incidentDate + ' &bull; ' + PK.ui.statusBadge(c.status) + '</p>' +
+        '<div class="alert alert-info py-2 small mb-3"><i class="bi bi-info-circle me-1"></i><strong>Agent Review Step:</strong> Verify submitted documents and record the insurer\'s decision. Final claim settlement is determined by the insurance company.</div>' +
+        '<p><strong>Policy:</strong> <code>' + c.policyNumber + '</code> &bull; <strong>Category:</strong> ' + cat + ' &bull; <strong>Type:</strong> ' + (c.claimType || "Standard") + ' &bull; <strong>Incident Date:</strong> ' + c.incidentDate + ' &bull; ' + PK.ui.statusBadge(c.status) + '</p>' +
+        (c.claimantName ? '<p class="small"><strong>Claimant:</strong> ' + c.claimantName + ' (' + (c.relationship || "Self") + ') &bull; <strong>Place:</strong> ' + (c.incidentPlace || "—") + '</p>' : '') +
+        (c.detailsSummary ? '<p class="small"><strong>Category Details:</strong> ' + c.detailsSummary + '</p>' : '') +
         '<p><strong>Description:</strong> ' + c.description + '</p>' +
-        '<p><strong>Claimed Amount:</strong> ' + PK.ui.formatINR(c.claimedAmount) + ' &bull; <strong>Approved:</strong> ' + PK.ui.formatINR(c.approvedAmount) + '</p>' +
-        '<h6 class="fw-bold">Documents</h6><div class="d-flex gap-2 mb-3">' + (c.documents || []).map(function (d) {
+        '<p><strong>Claimed Amount:</strong> ' + PK.ui.formatINR(c.claimedAmount) + ' &bull; <strong>Insurer Approved:</strong> ' + PK.ui.formatINR(c.approvedAmount) + (c.deductionAmount ? ' &bull; <strong>Deductions:</strong> <span class="text-danger">' + PK.ui.formatINR(c.deductionAmount) + '</span>' : '') + (c.insurerRefNo ? ' &bull; <strong>Insurer Ref:</strong> <code>' + c.insurerRefNo + '</code>' : '') + '</p>' +
+        (c.deductionReason ? '<p class="small text-muted"><strong>Deduction / Payout Note:</strong> ' + c.deductionReason + '</p>' : '') +
+        calcHtml +
+        '<h6 class="fw-bold">Documents</h6><div class="d-flex gap-2 flex-wrap mb-3">' + (c.documents || []).map(function (d) {
           return '<button class="btn btn-sm btn-outline-secondary" onclick="PK.ui.openDocumentModal(\'Claim Document\',\'<h5>' + d + '</h5><p>Claim ' + c.id + '</p>\')"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>' + d + '</button>';
         }).join("") + '</div>' +
-        '<h6 class="fw-bold">Comment History</h6><ul class="small">' + (c.comments || []).map(function (m) { return '<li><strong>' + m.actor + '</strong> (' + m.time + '): ' + m.text + '</li>'; }).join("") + '</ul>';
+        '<h6 class="fw-bold">Timeline &amp; Reviewer Comments</h6><ul class="small">' + (c.comments || []).map(function (m) { return '<li><strong>' + m.actor + '</strong> (' + m.time + '): ' + m.text + '</li>'; }).join("") + '</ul>';
 
-      var foot = '<div>';
-      if (c.status === "Pending" || c.status === "Query") {
-        foot += '<button class="btn btn-success me-2" onclick="approveClaim(\'' + c.id + '\')">Approve</button>';
-        foot += '<button class="btn btn-warning me-2" onclick="queryClaim(\'' + c.id + '\')">Raise Query</button>';
-        foot += '<button class="btn btn-danger me-2" onclick="rejectClaim(\'' + c.id + '\')">Reject</button>';
+      var foot = '<div class="d-flex flex-wrap gap-2">';
+      if (canDecide) {
+        foot += '<button class="btn btn-success" onclick="approveClaim(\'' + c.id + '\')"><i class="bi bi-check-circle me-1"></i>Record Insurer Approval</button>';
+        foot += '<button class="btn btn-warning" onclick="queryClaim(\'' + c.id + '\')"><i class="bi bi-question-circle me-1"></i>Raise Query</button>';
+        foot += '<button class="btn btn-danger" onclick="rejectClaim(\'' + c.id + '\')"><i class="bi bi-x-circle me-1"></i>Record Rejection</button>';
       }
       foot += '</div><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>';
       document.getElementById("cmFooter").innerHTML = foot;
       modal.show();
     }
 
+    function recalcSettle(cat, cap) {
+      var base = Number(document.getElementById("scBase").value || 0);
+      var d1 = Number(document.getElementById("scDed1").value || 0);
+      var d2 = Number(document.getElementById("scDed2").value || 0);
+      var net = 0;
+      if (cat === "Life") {
+        net = Math.max(0, base + d1 - d2);
+      } else {
+        net = Math.max(0, Math.min(cap || base, base - d1 - d2));
+      }
+      document.getElementById("scNet").value = net;
+    }
+
     function approveClaim(id) {
       var db = PK.store.loadDB();
-      var c = db.claims.find(function (x) { return x.id === id; });
-      PK.ui.prompt("Enter approved settlement amount (₹):", "Approve Claim Settlement", {
-        variant: "success",
-        inputLabel: "Settlement Amount (₹)",
-        defaultValue: String(c.claimedAmount),
-        okText: "Approve Settlement"
-      }).then(function (amtStr) {
-        if (amtStr === null) return;
-        var amt = Number(amtStr);
+      var c2 = db.claims.find(function (x) { return x.id === id; });
+      var netEl = document.getElementById("scNet");
+      var amt = netEl ? Number(netEl.value || 0) : Number(c2.claimedAmount);
+      var base = document.getElementById("scBase") ? Number(document.getElementById("scBase").value || 0) : Number(c2.claimedAmount);
+      var dedAmt = Math.max(0, base - amt);
+      var reason = document.getElementById("scReason") ? document.getElementById("scReason").value.trim() : "";
+
+      PK.ui.confirm("Record insurer-approved settlement of <strong>" + PK.ui.formatINR(amt) + "</strong> (Deductions: " + PK.ui.formatINR(dedAmt) + ")?", "Confirm Insurer Approval", "success", "Record Approval").then(function (ok) {
+        if (!ok) return;
         var db2 = PK.store.loadDB();
-        var c2 = db2.claims.find(function (x) { return x.id === id; });
-        c2.status = "Approved";
-        c2.approvedAmount = amt;
-        c2.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Approved settlement of " + PK.ui.formatINR(amt) });
+        var cl = db2.claims.find(function (x) { return x.id === id; });
+        cl.status = "Approved";
+        cl.approvedAmount = amt;
+        cl.deductionAmount = dedAmt;
+        cl.deductionReason = reason;
+        cl.insurerRefNo = cl.insurerRefNo || ("INS-REF-" + cl.id);
+        cl.settlementDate = PK.store.todayStr();
+        cl.comments.push({ actor: ctx.session.name + " (Agent — Insurer Decision)", time: PK.store.nowStr(), text: "Insurer approved settlement of " + PK.ui.formatINR(amt) + (dedAmt ? " (Deductions: " + PK.ui.formatINR(dedAmt) + " — " + reason + ")" : "") + " | Ref: " + cl.insurerRefNo });
         PK.store.saveDB(db2);
-        modal.hide(); render(); PK.ui.toast("Claim approved & customer notified!", "success");
+        modal.hide(); render(); PK.ui.toast("Insurer approval recorded (" + cl.insurerRefNo + ")!", "success");
       });
     }
 
@@ -147,7 +240,10 @@
       });
     }
 
-    if (ctx) render();
+    if (ctx) {
+      render();
+      window.addEventListener("storage", function () { render(); });
+    }
   </script>
 </body>
 </html>
