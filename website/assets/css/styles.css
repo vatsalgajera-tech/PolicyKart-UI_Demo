@@ -21,6 +21,10 @@
   box-sizing: border-box;
 }
 
+html {
+  font-size: 13px; /* ~80% of 16px default for crisp, spacious layout */
+}
+
 html, body {
   min-height: 100%;
   overflow-x: hidden;
@@ -427,11 +431,119 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
 .pk-badge-draft, .pk-badge-new { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
 .pk-badge-opened, .pk-badge-link_sent, .pk-badge-applied { background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
 
-/* Modals */
+/* Modals & Blurred Backdrop */
+.modal-backdrop.show {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  background-color: rgba(15, 23, 42, 0.45);
+  opacity: 1 !important;
+}
+
 .modal-content {
   border: 1px solid var(--pk-border);
   border-radius: 16px;
-  box-shadow: var(--pk-shadow-md);
+  box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.25);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-body {
+  overflow-y: auto;
+  max-height: calc(92vh - 130px);
+}
+
+/* Consistent Button Styling */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-weight: 500;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.btn-sm {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+  border-radius: 7px;
+}
+
+.pk-dialog-modal .modal-content {
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.pk-dialog-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Deactivated Company & Disabled Policy UI */
+.pk-company-deactivated {
+  background-color: #fff5f5 !important;
+  border: 1px dashed #fca5a5 !important;
+  opacity: 0.92;
+}
+
+.pk-deactivated-reason-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.pk-deactivated-reason-btn:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.pk-policy-disabled {
+  background-color: #f8fafc !important;
+  border: 1px dashed #cbd5e1 !important;
+  opacity: 0.78;
+  position: relative;
+}
+
+.pk-policy-disabled-banner {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Footer */
+.pk-footer {
+  margin-top: auto;
+  padding: 1.1rem 1.5rem;
+  border-top: 1px solid var(--pk-border);
+  background: #ffffff;
+  color: #64748b;
+  font-size: 0.82rem;
 }
 
 .modal-header {
@@ -545,29 +657,81 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   z-index: 1025;
 }
 
 @media (max-width: 991.98px) {
   .pk-sidebar {
     transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1035;
+    width: 272px;
+    max-width: 82vw;
   }
   .pk-sidebar.show {
     transform: translateX(0);
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
   }
   .pk-sidebar.show + .pk-sidebar-backdrop {
     display: block;
   }
   .pk-main {
     margin-left: 0;
+    min-width: 0;
+    width: 100%;
   }
   .pk-topbar {
     padding: 0.75rem 1rem;
-    gap: 0.75rem;
+    gap: 0.5rem;
+    flex-wrap: wrap;
   }
   .pk-content {
     padding: 1rem;
+  }
+  .pk-footer {
+    padding: 1rem;
+    text-align: center;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .pk-topbar h5 {
+    font-size: 1rem;
+  }
+  .pk-topbar .rounded-pill {
+    padding: 0.25rem 0.6rem !important;
+    gap: 0.35rem !important;
+    font-size: 0.75rem;
+  }
+  .pk-card {
+    border-radius: 12px;
+  }
+  .pk-content {
+    padding: 0.75rem;
+  }
+  /* 2-column KPI card grid on mobile */
+  .row:has(> [class*="col-"] > .pk-kpi-card) > [class*="col-"] {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .pk-kpi-card {
+    padding: 0.85rem !important;
+    height: 100%;
+  }
+  .pk-kpi-value {
+    font-size: 1.25rem;
+  }
+  .pk-kpi-label {
+    font-size: 0.75rem;
+  }
+  .btn, .btn-sm {
+    white-space: nowrap;
+  }
+  .table th, .table td {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.84rem;
   }
 }
 

@@ -89,9 +89,7 @@
       var fcat = document.getElementById("pCat").value;
 
       var list = db.policies.filter(function (p) {
-        var comp = PK.store.getCompany(db, p.companyId);
         var cat = (db.categories || []).find(function (c) { return c.name === p.category; });
-        if (!comp || comp.status !== "Active") return false;
         if (cat && cat.status !== "Active") return false;
         if (p.status !== "Active" || appIds.indexOf(p.companyId) === -1) return false;
         if (fc !== "All" && p.companyId !== fc) return false;
@@ -101,18 +99,22 @@
 
       document.getElementById("polGrid").innerHTML = list.map(function (p) {
         var c = PK.store.getCompany(db, p.companyId);
+        var compInactive = !c || c.status !== "Active";
         return (
           '<div class="col-md-6 col-lg-4">' +
-          '  <div class="pk-card p-4 h-100 d-flex flex-column justify-content-between">' +
+          '  <div class="pk-card p-4 h-100 d-flex flex-column justify-content-between ' + (compInactive ? 'pk-policy-disabled' : '') + '">' +
           '    <div>' +
           '      <div class="d-flex justify-content-between mb-2"><span class="badge bg-success-subtle text-success">' + p.category + '</span><span class="badge bg-warning-subtle text-warning-emphasis">' + p.commissionRate + '% Comm.</span></div>' +
+          (compInactive ? '<div class="mb-2"><span class="pk-policy-disabled-banner"><i class="bi bi-building-slash"></i> Company Deactivated</span></div>' : '') +
           '      <h5 class="fw-bold mb-1">' + p.planName + '</h5>' +
           '      <div class="small text-muted mb-3">' + (c ? c.name : "") + ' &bull; ' + p.term + '</div>' +
           '      <div class="d-flex justify-content-between small bg-light p-2 rounded mb-3"><span>Sum Insured: <strong>' + PK.ui.formatINR(p.sumInsured) + '</strong></span><span>Premium: <strong class="text-success">' + PK.ui.formatINR(p.premium) + '</strong></span></div>' +
           '      <p class="small text-secondary">' + p.benefits + '</p>' +
           '    </div>' +
           '    <div class="d-flex gap-2">' +
-          '      <button class="btn btn-sm btn-outline-pk flex-fill" onclick="viewPol(\'' + p.id + '\')">View &amp; Preview</button>' +
+          (compInactive
+            ? '<button class="btn btn-sm btn-outline-secondary flex-fill" disabled><i class="bi bi-lock me-1"></i>Disabled (Company Deactivated)</button>'
+            : '<button class="btn btn-sm btn-outline-pk flex-fill" onclick="viewPol(\'' + p.id + '\')">View &amp; Preview</button>') +
           '    </div>' +
           '  </div>' +
           '</div>'

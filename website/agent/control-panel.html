@@ -117,21 +117,26 @@
       db.policies.forEach(function (p) {
         if (appComps.indexOf(p.companyId) === -1) return;
         var res = PK.store.checkEligibility(cust, p, db);
-        if (res.eligible) eligible.push(p);
+        if (res.eligible) eligible.push({ policy: p, res: res });
         else ineligible.push({ policy: p, reason: res.reason });
       });
 
       document.getElementById("eligSummary").innerHTML =
         'Showing <strong>' + eligible.length + '</strong> eligible policies for <strong>' + cust.name + '</strong> (Age ' + cust.age + ', Income ' + PK.ui.formatINR(cust.annualIncome) + ')';
 
-      var eligHtml = eligible.length ? eligible.map(function (p) {
+      var eligHtml = eligible.length ? eligible.map(function (item) {
+        var p = item.policy;
+        var res = item.res;
         var comp = PK.store.getCompany(db, p.companyId);
         var e = p.eligibility || {};
+        var condBadge = res.status === "Eligible with conditions"
+          ? ' <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" title="' + res.reason + '">Conditions Apply</span>'
+          : ' <span class="badge bg-success-subtle text-success border border-success-subtle">Eligible</span>';
         return (
           '<label class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 bg-light cursor-pointer">' +
           '  <div class="d-flex align-items-center gap-2">' +
           '    <input class="form-check-input cp-pol-chk" type="checkbox" value="' + p.id + '" checked>' +
-          '    <div><div class="fw-semibold small">' + p.planName + ' <span class="badge bg-white text-dark border">' + p.category + '</span></div>' +
+          '    <div><div class="fw-semibold small">' + p.planName + ' <span class="badge bg-white text-dark border">' + p.category + '</span>' + condBadge + '</div>' +
           '    <div class="small text-muted">' + (comp ? comp.shortCode : "") + ' &bull; Cover ' + PK.ui.formatINR(p.sumInsured) + ' &bull; Age ' + (e.minAge || 18) + '–' + (e.maxAge || 65) + '</div></div>' +
           '  </div>' +
           '  <div class="fw-bold text-success small">' + PK.ui.formatINR(p.premium) + '/yr</div>' +
@@ -298,13 +303,15 @@
     }
 
     function revokeLink(token) {
-      if (!confirm("Revoke link " + token + "? Customer will no longer be able to open it.")) return;
-      var db = PK.store.loadDB();
-      var l = db.links.find(function (x) { return x.token === token; });
-      l.status = "Revoked";
-      PK.store.saveDB(db);
-      renderHistory();
-      PK.ui.toast("Link revoked!", "warning");
+      PK.ui.confirm("Revoke link " + token + "? Customer will no longer be able to open it.", "Revoke Customer Link", "danger", "Revoke").then(function (ok) {
+        if (!ok) return;
+        var db = PK.store.loadDB();
+        var l = db.links.find(function (x) { return x.token === token; });
+        l.status = "Revoked";
+        PK.store.saveDB(db);
+        renderHistory();
+        PK.ui.toast("Link revoked!", "warning");
+      });
     }
 
     if (ctx) init();

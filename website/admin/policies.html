@@ -34,7 +34,7 @@
             </div>
             <div class="col-md-5 d-flex justify-content-md-end gap-2">
               <button class="btn btn-sm btn-outline-secondary" onclick="clearFilters()">Clear</button>
-              <button class="btn btn-sm btn-outline-secondary" onclick="exportPoliciesCSV()"><i class="bi bi-download me-1"></i>Export</button>
+              
               <button class="btn btn-sm btn-pk" onclick="openPolicyForm()"><i class="bi bi-plus-lg me-1"></i>Add Policy</button>
             </div>
           </div>
@@ -64,16 +64,25 @@
             <input type="hidden" id="pfId">
             <div class="row g-3">
               <div class="col-md-6"><label class="form-label small fw-medium">Company *</label><select class="form-select" id="pfCompany" onchange="syncCompanyCategories()" required></select></div>
-              <div class="col-md-6"><label class="form-label small fw-medium">Category (Registered for Company) *</label><select class="form-select" id="pfCategory" required></select></div>
-              <div class="col-md-6"><label class="form-label small fw-medium">Plan Name *</label><input type="text" class="form-control" id="pfName" required></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Category (Registered for Company) *</label><select class="form-select" id="pfCategory" onchange="renderCategoryExtras()" required></select></div>
+              <div class="col-md-5"><label class="form-label small fw-medium">Plan Name *</label><input type="text" class="form-control" id="pfName" required></div>
+              <div class="col-md-4"><label class="form-label small fw-medium">IRDAI Product UIN *</label><input type="text" class="form-control" id="pfUin" placeholder="e.g. 512N345V01" required></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Cover Type</label><select class="form-select" id="pfCoverType"><option>Individual</option><option>Family Floater</option><option>Group</option></select></div>
+              <div class="col-12"><label class="form-label small fw-medium">One-Line Plain-Language Summary *</label><input type="text" class="form-control" id="pfSummary" placeholder="e.g. Comprehensive term protection with critical illness rider" required></div>
               <div class="col-md-3"><label class="form-label small fw-medium">Sum Insured (₹) *</label><input type="number" class="form-control" id="pfCoverage" required></div>
               <div class="col-md-3"><label class="form-label small fw-medium">Annual Premium (₹) *</label><input type="number" class="form-control" id="pfPremium" required></div>
-              <div class="col-md-4"><label class="form-label small fw-medium">Term *</label><input type="text" class="form-control" id="pfTerm" placeholder="e.g. 1 Year or 20 Years" required></div>
-              <div class="col-md-4"><label class="form-label small fw-medium">Commission Rate (%) *</label><input type="number" step="0.5" class="form-control" id="pfComm" required></div>
-              <div class="col-md-4"><label class="form-label small fw-medium">Brochure PDF</label><input type="file" class="form-control" accept=".pdf" onchange="pickBrochure(this)"><div class="form-text text-success small" id="pfBrochureTxt">Default brochure</div></div>
-              <div class="col-12"><label class="form-label small fw-medium">Benefits</label><textarea class="form-control" rows="2" id="pfBenefits"></textarea></div>
-              <div class="col-md-6"><label class="form-label small fw-medium">Exclusions</label><textarea class="form-control" rows="2" id="pfExclusions"></textarea></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Term *</label><input type="text" class="form-control" id="pfTerm" placeholder="e.g. 1 Year or 20 Years" required></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Commission Rate (%) *</label><input type="number" step="0.5" class="form-control" id="pfComm" required></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Payment Frequency</label><select class="form-select" id="pfPayFreq"><option>Yearly</option><option>Half-Yearly</option><option>Quarterly</option><option>Monthly</option><option>Single</option></select></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">GST (%)</label><input type="number" class="form-control" id="pfGst" value="18"></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Free-Look Period *</label><input type="text" class="form-control" id="pfFreeLook" value="15 Days" required></div>
+              <div class="col-md-3"><label class="form-label small fw-medium">Brochure PDF *</label><input type="file" class="form-control" accept=".pdf" onchange="pickBrochure(this)"><div class="form-text text-success small" id="pfBrochureTxt">Default brochure</div></div>
+              <div class="col-12"><label class="form-label small fw-medium">Included Benefits *</label><textarea class="form-control" rows="2" id="pfBenefits" required></textarea></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Exclusions &amp; Waiting Periods *</label><textarea class="form-control" rows="2" id="pfExclusions" required></textarea></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Claim Process &amp; Timeline *</label><textarea class="form-control" rows="2" id="pfClaimProcess" placeholder="e.g. Intimate within 24h; cashless/reimbursement settled in 7-15 days" required></textarea></div>
               <div class="col-md-6"><label class="form-label small fw-medium">Terms &amp; Conditions</label><textarea class="form-control" rows="2" id="pfTerms"></textarea></div>
+              <div class="col-md-6"><label class="form-label small fw-medium">Co-Pay / Sub-Limits</label><input type="text" class="form-control" id="pfCopay" placeholder="e.g. 0% Co-pay; No room rent capping"></div>
+              <div class="col-12" id="pfCatExtraWrap"></div>
               <div class="col-12"><hr class="my-1"><h6 class="fw-bold mb-2">Eligibility Rules</h6></div>
               <div class="col-md-3"><label class="form-label small fw-medium">Min Age</label><input type="number" class="form-control" id="pfMinAge" value="18"></div>
               <div class="col-md-3"><label class="form-label small fw-medium">Max Age</label><input type="number" class="form-control" id="pfMaxAge" value="65"></div>
@@ -126,6 +135,7 @@
       if (selectedCategory && allowedTypes.indexOf(selectedCategory) !== -1) {
         sel.value = selectedCategory;
       }
+      renderCategoryExtras();
     }
 
     function loadDropdowns() {
@@ -160,22 +170,26 @@
       var list = getFiltered(db);
       document.getElementById("policiesBody").innerHTML = list.map(function (p) {
         var comp = PK.store.getCompany(db, p.companyId);
+        var compInactive = comp && comp.status !== "Active";
         var e = p.eligibility || {};
+        var statusHtml = compInactive
+          ? '<span class="pk-policy-disabled-banner"><i class="bi bi-building-slash"></i> Company Deactivated</span>'
+          : PK.ui.statusBadge(p.status);
         return (
-          '<tr>' +
+          '<tr class="' + (compInactive ? 'pk-policy-disabled' : '') + '">' +
           '  <td><div class="fw-semibold">' + p.planName + '</div><div class="small text-muted">' + p.term + '</div></td>' +
-          '  <td>' + (comp ? comp.shortCode : p.companyId) + '</td>' +
+          '  <td>' + (comp ? comp.shortCode : p.companyId) + (compInactive ? ' <i class="bi bi-exclamation-circle-fill text-danger" title="Company Deactivated"></i>' : '') + '</td>' +
           '  <td><span class="badge bg-light text-dark border">' + p.category + '</span></td>' +
           '  <td>' + PK.ui.formatINR(p.sumInsured) + '</td>' +
           '  <td class="fw-semibold">' + PK.ui.formatINR(p.premium) + '</td>' +
           '  <td>' + p.commissionRate + '%</td>' +
           '  <td class="small">Age ' + (e.minAge || 18) + '-' + (e.maxAge || 65) + '<br>Min ₹' + Number(e.minIncome || 0).toLocaleString("en-IN") + '</td>' +
-          '  <td>' + PK.ui.statusBadge(p.status) + '</td>' +
+          '  <td>' + statusHtml + '</td>' +
           '  <td class="text-end text-nowrap">' +
           '    <button class="btn btn-sm btn-outline-secondary" onclick="viewPolicy(\'' + p.id + '\')" title="View"><i class="bi bi-eye"></i></button>' +
-          '    <button class="btn btn-sm btn-outline-primary" onclick="openPolicyForm(\'' + p.id + '\')" title="Edit"><i class="bi bi-pencil"></i></button>' +
+          '    <button class="btn btn-sm btn-outline-primary" onclick="openPolicyForm(\'' + p.id + '\')" title="Edit" ' + (compInactive ? 'disabled' : '') + '><i class="bi bi-pencil"></i></button>' +
           '    <button class="btn btn-sm btn-outline-info" onclick="duplicatePolicy(\'' + p.id + '\')" title="Duplicate"><i class="bi bi-copy"></i></button>' +
-          '    <button class="btn btn-sm btn-outline-' + (p.status === "Active" ? "warning" : "success") + '" onclick="togglePolicy(\'' + p.id + '\')">' + (p.status === "Active" ? "Disable" : "Enable") + '</button>' +
+          '    <button class="btn btn-sm btn-outline-' + (p.status === "Active" ? "warning" : "success") + '" onclick="togglePolicy(\'' + p.id + '\')" ' + (compInactive ? 'disabled title="Disabled because company is deactivated"' : '') + '>' + (p.status === "Active" ? "Disable" : "Enable") + '</button>' +
           '  </td>' +
           '</tr>'
         );
@@ -198,13 +212,21 @@
         document.getElementById("pfCompany").value = p.companyId;
         syncCompanyCategories(p.category);
         document.getElementById("pfName").value = p.planName;
+        document.getElementById("pfUin").value = p.uin || "";
+        document.getElementById("pfCoverType").value = p.coverType || "Individual";
+        document.getElementById("pfSummary").value = p.summary || "";
         document.getElementById("pfCoverage").value = p.sumInsured;
         document.getElementById("pfPremium").value = p.premium;
         document.getElementById("pfTerm").value = p.term;
         document.getElementById("pfComm").value = p.commissionRate;
+        document.getElementById("pfPayFreq").value = p.paymentFrequency || "Yearly";
+        document.getElementById("pfGst").value = p.gstPercent || 18;
+        document.getElementById("pfFreeLook").value = p.freeLookPeriod || "15 Days";
         document.getElementById("pfBenefits").value = p.benefits;
         document.getElementById("pfExclusions").value = p.exclusions;
+        document.getElementById("pfClaimProcess").value = p.claimProcess || "";
         document.getElementById("pfTerms").value = p.terms;
+        document.getElementById("pfCopay").value = p.copay || "";
         brochureFile = p.brochure || "Brochure.pdf";
         document.getElementById("pfBrochureTxt").textContent = brochureFile;
         var el = p.eligibility || {};
@@ -213,37 +235,109 @@
         document.getElementById("pfMinIncome").value = el.minIncome || 0;
         document.getElementById("pfSmoker").checked = el.smokerAllowed !== false;
         document.getElementById("pfPED").checked = el.preExistingAllowed !== false;
+        renderCategoryExtras(p);
       } else {
         syncCompanyCategories();
         document.getElementById("pfName").value = "";
+        document.getElementById("pfUin").value = "";
+        document.getElementById("pfSummary").value = "";
         document.getElementById("pfCoverage").value = 1000000;
         document.getElementById("pfPremium").value = 12000;
         document.getElementById("pfTerm").value = "1 Year";
         document.getElementById("pfComm").value = 15;
         document.getElementById("pfBenefits").value = "";
         document.getElementById("pfExclusions").value = "";
+        document.getElementById("pfClaimProcess").value = "";
         document.getElementById("pfTerms").value = "";
+        document.getElementById("pfCopay").value = "";
         brochureFile = "Policy_Brochure.pdf";
         document.getElementById("pfBrochureTxt").textContent = brochureFile;
+        renderCategoryExtras(null);
       }
       formModal.show();
+    }
+
+    function renderCategoryExtras(p) {
+      var cat = document.getElementById("pfCategory").value;
+      var wrap = document.getElementById("pfCatExtraWrap");
+      if (!wrap) return;
+      var extra = (p && p.categoryExtras) || {};
+      if (cat === "Health") {
+        wrap.innerHTML =
+          '<hr class="my-1"><h6 class="fw-bold mb-2 text-teal">Health-Specific Details</h6>' +
+          '<div class="row g-2">' +
+          '  <div class="col-md-4"><label class="form-label small">Room Rent &amp; ICU Limit</label><input type="text" class="form-control form-control-sm" id="pfExtraRoom" value="' + (extra.roomRent || "Single Private AC Room") + '"></div>' +
+          '  <div class="col-md-4"><label class="form-label small">Pre / Post Hospitalisation</label><input type="text" class="form-control form-control-sm" id="pfExtraPrePost" value="' + (extra.prePost || "60 / 180 Days") + '"></div>' +
+          '  <div class="col-md-4"><label class="form-label small">Restoration &amp; AYUSH</label><input type="text" class="form-control form-control-sm" id="pfExtraRestore" value="' + (extra.restoration || "100% Restoration + AYUSH") + '"></div>' +
+          '</div>';
+      } else if (cat === "Vehicle") {
+        var el = (p && p.eligibility) || {};
+        var vTypes = el.vehicleTypes || ["Private Car"];
+        wrap.innerHTML =
+          '<hr class="my-1"><h6 class="fw-bold mb-2 text-teal">Vehicle-Specific Details &amp; Eligibility Rules</h6>' +
+          '<div class="row g-2 mb-2">' +
+          '  <div class="col-md-6"><label class="form-label small fw-medium">Allowed Vehicle Types *</label>' +
+          '    <div class="d-flex flex-wrap gap-3 pt-1">' +
+          '      <div class="form-check"><input class="form-check-input pf-vtype" type="checkbox" value="Private Car" id="vtCar" ' + (vTypes.indexOf("Private Car") !== -1 ? "checked" : "") + '><label class="form-check-label small" for="vtCar">Private Car</label></div>' +
+          '      <div class="form-check"><input class="form-check-input pf-vtype" type="checkbox" value="Two-Wheeler" id="vt2W" ' + (vTypes.indexOf("Two-Wheeler") !== -1 ? "checked" : "") + '><label class="form-check-label small" for="vt2W">Two-Wheeler</label></div>' +
+          '      <div class="form-check"><input class="form-check-input pf-vtype" type="checkbox" value="E-Vehicle" id="vtEV" ' + (vTypes.indexOf("E-Vehicle") !== -1 ? "checked" : "") + '><label class="form-check-label small" for="vtEV">E-Vehicle</label></div>' +
+          '      <div class="form-check"><input class="form-check-input pf-vtype" type="checkbox" value="Commercial" id="vtComm" ' + (vTypes.indexOf("Commercial") !== -1 ? "checked" : "") + '><label class="form-check-label small" for="vtComm">Commercial</label></div>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="col-md-3"><label class="form-label small fw-medium">Max Vehicle Age (Years)</label><input type="number" class="form-control form-control-sm" id="pfVehMaxAge" value="' + (el.maxVehicleAge || 15) + '" min="1" max="30"></div>' +
+          '  <div class="col-md-3"><label class="form-label small fw-medium">Fuel Types Covered</label><input type="text" class="form-control form-control-sm" id="pfExtraFuel" value="' + (extra.fuelTypes || "Petrol, Diesel, CNG/LPG, EV") + '"></div>' +
+          '</div>' +
+          '<div class="row g-2 mb-2">' +
+          '  <div class="col-md-4"><label class="form-label small">Motor Cover Type</label><input type="text" class="form-control form-control-sm" id="pfExtraMotor" value="' + (extra.motorType || "Comprehensive (OD + TP)") + '"></div>' +
+          '  <div class="col-md-4"><label class="form-label small">Add-ons (Zero Dep / RSA)</label><input type="text" class="form-control form-control-sm" id="pfExtraAddons" value="' + (extra.addons || "Zero Dep, Engine Protect, RSA") + '"></div>' +
+          '  <div class="col-md-4"><label class="form-label small">Personal Accident Cover</label><input type="text" class="form-control form-control-sm" id="pfExtraPA" value="' + (extra.paCover || "₹15 Lakh Owner-Driver") + '"></div>' +
+          '</div>' +
+          '<div class="d-flex flex-wrap gap-3 pt-1">' +
+          '  <div class="form-check"><input class="form-check-input" type="checkbox" id="pfVehDlRc" checked><label class="form-check-label small" for="pfVehDlRc">Valid Driving Licence &amp; RC Required</label></div>' +
+          '  <div class="form-check"><input class="form-check-input" type="checkbox" id="pfVehNcb" checked><label class="form-check-label small" for="pfVehNcb">NCB Transfer Allowed (up to 50%)</label></div>' +
+          '</div>';
+      } else if (cat === "Life") {
+        wrap.innerHTML =
+          '<hr class="my-1"><h6 class="fw-bold mb-2 text-teal">Life-Specific Details</h6>' +
+          '<div class="row g-2">' +
+          '  <div class="col-md-4"><label class="form-label small">Payout Options</label><input type="text" class="form-control form-control-sm" id="pfExtraPayout" value="' + (extra.payout || "Lump Sum / Monthly Income") + '"></div>' +
+          '  <div class="col-md-4"><label class="form-label small">Riders Available</label><input type="text" class="form-control form-control-sm" id="pfExtraRiders" value="' + (extra.riders || "Accidental Death, Critical Illness") + '"></div>' +
+          '  <div class="col-md-4"><label class="form-label small">Tax Benefit</label><input type="text" class="form-control form-control-sm" id="pfExtraTax" value="' + (extra.taxBenefit || "Sec 80C & 10(10D)") + '"></div>' +
+          '</div>';
+      } else {
+        wrap.innerHTML = "";
+      }
     }
 
     function savePolicy(e) {
       e.preventDefault();
       var db = PK.store.loadDB();
+      var compId = document.getElementById("pfCompany").value;
+      var comp = PK.store.getCompany(db, compId);
+      if (!comp || comp.status !== "Active") {
+        PK.ui.alert("Cannot publish policy: the selected company is deactivated or unverified.", "Company Safeguard", "danger");
+        return;
+      }
       var id = document.getElementById("pfId").value;
       var payload = {
-        companyId: document.getElementById("pfCompany").value,
+        companyId: compId,
         category: document.getElementById("pfCategory").value,
         planName: document.getElementById("pfName").value.trim(),
+        uin: document.getElementById("pfUin").value.trim().toUpperCase(),
+        coverType: document.getElementById("pfCoverType").value,
+        summary: document.getElementById("pfSummary").value.trim(),
         sumInsured: Number(document.getElementById("pfCoverage").value),
         premium: Number(document.getElementById("pfPremium").value),
         term: document.getElementById("pfTerm").value.trim(),
         commissionRate: Number(document.getElementById("pfComm").value),
+        paymentFrequency: document.getElementById("pfPayFreq").value,
+        gstPercent: Number(document.getElementById("pfGst").value || 18),
+        freeLookPeriod: document.getElementById("pfFreeLook").value.trim(),
         benefits: document.getElementById("pfBenefits").value.trim(),
         exclusions: document.getElementById("pfExclusions").value.trim(),
+        claimProcess: document.getElementById("pfClaimProcess").value.trim(),
         terms: document.getElementById("pfTerms").value.trim(),
+        copay: document.getElementById("pfCopay").value.trim(),
         brochure: brochureFile,
         eligibility: {
           minAge: Number(document.getElementById("pfMinAge").value),
@@ -253,6 +347,13 @@
           preExistingAllowed: document.getElementById("pfPED").checked
         }
       };
+      if (payload.category === "Vehicle") {
+        var vTypes = [];
+        document.querySelectorAll(".pf-vtype:checked").forEach(function (chk) { vTypes.push(chk.value); });
+        payload.eligibility.vehicleTypes = vTypes.length ? vTypes : ["Private Car"];
+        var maxVAgeEl = document.getElementById("pfVehMaxAge");
+        payload.eligibility.maxVehicleAge = maxVAgeEl ? Number(maxVAgeEl.value || 15) : 15;
+      }
       if (id) {
         Object.assign(PK.store.getPolicy(db, id), payload);
       } else {

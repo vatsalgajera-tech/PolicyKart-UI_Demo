@@ -94,37 +94,57 @@
     function approveClaim(id) {
       var db = PK.store.loadDB();
       var c = db.claims.find(function (x) { return x.id === id; });
-      var amtStr = prompt("Enter approved settlement amount (₹):", String(c.claimedAmount));
-      if (amtStr === null) return;
-      var amt = Number(amtStr);
-      c.status = "Approved";
-      c.approvedAmount = amt;
-      c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Approved settlement of " + PK.ui.formatINR(amt) });
-      PK.store.saveDB(db);
-      modal.hide(); render(); PK.ui.toast("Claim approved & customer notified!", "success");
+      PK.ui.prompt("Enter approved settlement amount (₹):", "Approve Claim Settlement", {
+        variant: "success",
+        inputLabel: "Settlement Amount (₹)",
+        defaultValue: String(c.claimedAmount),
+        okText: "Approve Settlement"
+      }).then(function (amtStr) {
+        if (amtStr === null) return;
+        var amt = Number(amtStr);
+        var db2 = PK.store.loadDB();
+        var c2 = db2.claims.find(function (x) { return x.id === id; });
+        c2.status = "Approved";
+        c2.approvedAmount = amt;
+        c2.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Approved settlement of " + PK.ui.formatINR(amt) });
+        PK.store.saveDB(db2);
+        modal.hide(); render(); PK.ui.toast("Claim approved & customer notified!", "success");
+      });
     }
 
     function queryClaim(id) {
-      var msg = prompt("Enter query for customer:");
-      if (!msg || !msg.trim()) return;
-      var db = PK.store.loadDB();
-      var c = db.claims.find(function (x) { return x.id === id; });
-      c.status = "Query";
-      c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Query: " + msg.trim() });
-      PK.store.saveDB(db);
-      openClaim(id); render(); PK.ui.toast("Query sent to customer!", "warning");
+      PK.ui.prompt("Enter query for customer:", "Raise Claim Query", {
+        variant: "warning",
+        inputLabel: "Query Message",
+        placeholder: "Describe missing documents or details...",
+        okText: "Send Query"
+      }).then(function (msg) {
+        if (!msg) return;
+        var db = PK.store.loadDB();
+        var c = db.claims.find(function (x) { return x.id === id; });
+        c.status = "Query";
+        c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Query: " + msg });
+        PK.store.saveDB(db);
+        openClaim(id); render(); PK.ui.toast("Query sent to customer!", "warning");
+      });
     }
 
     function rejectClaim(id) {
-      var reason = prompt("Enter required rejection reason:");
-      if (!reason || !reason.trim()) return;
-      var db = PK.store.loadDB();
-      var c = db.claims.find(function (x) { return x.id === id; });
-      c.status = "Rejected";
-      c.rejectReason = reason.trim();
-      c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Rejected: " + reason.trim() });
-      PK.store.saveDB(db);
-      modal.hide(); render(); PK.ui.toast("Claim rejected.", "danger");
+      PK.ui.prompt("Enter required rejection reason:", "Reject Claim", {
+        variant: "danger",
+        inputLabel: "Rejection Reason",
+        placeholder: "Provide a clear reason for claim rejection...",
+        okText: "Reject Claim"
+      }).then(function (reason) {
+        if (!reason) return;
+        var db = PK.store.loadDB();
+        var c = db.claims.find(function (x) { return x.id === id; });
+        c.status = "Rejected";
+        c.rejectReason = reason;
+        c.comments.push({ actor: ctx.session.name + " (Agent)", time: PK.store.nowStr(), text: "Rejected: " + reason });
+        PK.store.saveDB(db);
+        modal.hide(); render(); PK.ui.toast("Claim rejected.", "danger");
+      });
     }
 
     if (ctx) render();

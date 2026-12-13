@@ -25,7 +25,7 @@
             </select>
           </div>
           <div class="d-flex gap-2">
-            <button class="btn btn-sm btn-outline-secondary" onclick="exportCompCSV()"><i class="bi bi-download me-1"></i>Export</button>
+            
             <button class="btn btn-sm btn-pk" onclick="openCompForm()"><i class="bi bi-plus-lg me-1"></i>Add Company</button>
           </div>
         </div>
@@ -45,32 +45,223 @@
   </div>
 
   <!-- Add/Edit Company Modal -->
+  <!-- Add / Edit Company Modal (Comprehensive Registration & Admin Verification) -->
   <div class="modal fade" id="compModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content">
-        <form onsubmit="saveCompany(event)">
-          <div class="modal-header"><h5 class="modal-title fw-bold" id="cmTitle">Add Company</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form onsubmit="saveCompany(event)" id="compRegForm">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title fw-bold" id="cmTitle">Add / Register Insurance Company</h5>
+              <div class="small text-muted">Complete all statutory, IRDAI, financial, and compliance details for verification.</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
           <div class="modal-body">
             <input type="hidden" id="cmId">
-            <div class="mb-3"><label class="form-label fw-medium">Company Name *</label><input type="text" class="form-control" id="cmName" required></div>
-            <div class="row g-2 mb-3">
-              <div class="col-6"><label class="form-label fw-medium">Logo / Short Code *</label><input type="text" class="form-control" id="cmCode" placeholder="e.g. TATA" required></div>
-              <div class="col-6"><label class="form-label fw-medium">Headquarters City</label><input type="text" class="form-control" id="cmCity" value="Mumbai"></div>
-            </div>
-            <div class="mb-3">
-              <label class="form-label fw-medium">Insurance Types *</label>
-              <div class="d-flex gap-3">
-                <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Life" id="ctLife"><label class="form-check-label" for="ctLife">Life</label></div>
-                <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Vehicle" id="ctVeh"><label class="form-check-label" for="ctVeh">Vehicle</label></div>
-                <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Health" id="ctHlt"><label class="form-check-label" for="ctHlt">Health</label></div>
+            <ul class="nav nav-tabs mb-3" id="compFormTabs" role="tablist">
+              <li class="nav-item"><button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tabIdentity" type="button">1. Identity &amp; IRDAI</button></li>
+              <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabLegal" type="button">2. Legal, Tax &amp; Address</button></li>
+              <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabContacts" type="button">3. Contacts &amp; Signatory</button></li>
+              <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabFinancial" type="button">4. Financials, Agreement &amp; Bank</button></li>
+              <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabAdmin" type="button">5. API, Compliance &amp; Verification</button></li>
+            </ul>
+
+            <div class="tab-content">
+              <!-- TAB 1: Identity & IRDAI -->
+              <div class="tab-pane fade show active" id="tabIdentity">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Company Identity</h6>
+                <div class="row g-3 mb-3">
+                  <div class="col-md-5"><label class="form-label small fw-semibold">Company Legal Name *</label><input type="text" class="form-control" id="cmLegalName" required></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Brand / Display Name *</label><input type="text" class="form-control" id="cmName" required></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Short Code *</label><input type="text" class="form-control" id="cmCode" placeholder="e.g. LIC, HDFC" required></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Year of Establishment</label><input type="number" class="form-control" id="cmEstYear" placeholder="e.g. 1956"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Company Type</label><select class="form-select" id="cmCompType"><option>Private</option><option>Public</option><option>Government</option><option>Foreign</option></select></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Website URL</label><input type="url" class="form-control" id="cmWebsite" placeholder="https://..."></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Company Logo (File)</label><input type="file" class="form-control" id="cmLogoFile" accept="image/*"></div>
+                  <div class="col-12">
+                    <label class="form-label small fw-semibold">Insurance Types *</label>
+                    <div class="d-flex flex-wrap gap-3">
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Life" id="ctLife"><label class="form-check-label" for="ctLife">Life</label></div>
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="General" id="ctGen"><label class="form-check-label" for="ctGen">General</label></div>
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Health" id="ctHlt"><label class="form-check-label" for="ctHlt">Health</label></div>
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Standalone Health" id="ctSHlt"><label class="form-check-label" for="ctSHlt">Standalone Health</label></div>
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Vehicle" id="ctVeh"><label class="form-check-label" for="ctVeh">Vehicle</label></div>
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Crop/Agriculture" id="ctCrop"><label class="form-check-label" for="ctCrop">Crop/Agriculture</label></div>
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Pet" id="ctPet"><label class="form-check-label" for="ctPet">Pet</label></div>
+                      <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Other" id="ctOther"><label class="form-check-label" for="ctOther">Other</label></div>
+                    </div>
+                  </div>
+                  <div class="col-12"><label class="form-label small fw-semibold">Short Description</label><textarea class="form-control" id="cmDesc" rows="2"></textarea></div>
+                </div>
+
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">IRDAI Registration</h6>
+                <div class="row g-3">
+                  <div class="col-md-4"><label class="form-label small fw-semibold">IRDAI Registration Number *</label><input type="text" class="form-control" id="cmIrdaiNo" placeholder="e.g. 512" required></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Class of Business</label><select class="form-select" id="cmIrdaiClass"><option>Life</option><option>General</option><option>Health</option><option>Reinsurer</option></select></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Registration Status</label><select class="form-select" id="cmIrdaiStatus"><option>Active</option><option>Suspended</option><option>Cancelled</option></select></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Registration Date</label><input type="date" class="form-control" id="cmIrdaiDate"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Valid-Till Date</label><input type="date" class="form-control" id="cmIrdaiValidTill"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Certificate of Registration (File)</label><input type="file" class="form-control" id="cmIrdaiFile"></div>
+                </div>
+              </div>
+
+              <!-- TAB 2: Legal, Tax & Address -->
+              <div class="tab-pane fade" id="tabLegal">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Legal &amp; Tax Details</h6>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-4"><label class="form-label small fw-semibold">CIN (Corporate ID Number)</label><input type="text" class="form-control" id="cmCin" placeholder="U66010MH2000PLC..."></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">PAN</label><input type="text" class="form-control" id="cmPan" placeholder="AAACL1234A"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">GST Number</label><input type="text" class="form-control" id="cmGst" placeholder="27AAACL1234A1Z5"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Cert. of Incorporation</label><input type="file" class="form-control" id="cmIncorpFile"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">PAN Card (File)</label><input type="file" class="form-control" id="cmPanFile"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">GST Certificate (File)</label><input type="file" class="form-control" id="cmGstFile"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Address Proof (File)</label><input type="file" class="form-control" id="cmAddrFile"></div>
+                </div>
+
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Registered Office Address</h6>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Address Line 1</label><input type="text" class="form-control" id="cmRegAddr1"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Address Line 2</label><input type="text" class="form-control" id="cmRegAddr2"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">City</label><input type="text" class="form-control" id="cmCity" value="Mumbai"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">District</label><input type="text" class="form-control" id="cmRegDist"></div>
+                  <div class="col-md-2"><label class="form-label small fw-semibold">State</label><input type="text" class="form-control" id="cmRegState" value="Maharashtra"></div>
+                  <div class="col-md-2"><label class="form-label small fw-semibold">PIN Code</label><input type="text" class="form-control" id="cmRegPin"></div>
+                  <div class="col-md-2"><label class="form-label small fw-semibold">Country</label><input type="text" class="form-control" id="cmRegCountry" value="India"></div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                  <h6 class="fw-bold text-teal mb-0">Head Office / Correspondence Address</h6>
+                  <div class="form-check"><input class="form-check-input" type="checkbox" id="cmSameAddr" onchange="copyRegAddr()"><label class="form-check-label small" for="cmSameAddr">Same as Registered Office</label></div>
+                </div>
+                <div class="row g-3">
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Address Line 1</label><input type="text" class="form-control" id="cmHoAddr1"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Address Line 2</label><input type="text" class="form-control" id="cmHoAddr2"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">City</label><input type="text" class="form-control" id="cmHoCity"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">State</label><input type="text" class="form-control" id="cmHoState"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">PIN Code</label><input type="text" class="form-control" id="cmHoPin"></div>
+                </div>
+              </div>
+
+              <!-- TAB 3: Contacts, Signatory & Grievance -->
+              <div class="tab-pane fade" id="tabContacts">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Company Contact Details</h6>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Company Email *</label><input type="email" class="form-control" id="cmEmail" required></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Company Phone *</label><input type="text" class="form-control" id="cmPhone" required></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Toll-Free / Customer Care</label><input type="text" class="form-control" id="cmTollFree"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Claims Helpline</label><input type="text" class="form-control" id="cmClaimsPhone"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Claims Email</label><input type="email" class="form-control" id="cmClaimsEmail"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Agent Support Email</label><input type="email" class="form-control" id="cmAgentEmail"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Agent Support Phone</label><input type="text" class="form-control" id="cmAgentPhone"></div>
+                </div>
+
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Primary Contact Person &amp; Authorised Signatory</h6>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Primary Contact Name</label><input type="text" class="form-control" id="cmPriName"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Designation</label><input type="text" class="form-control" id="cmPriDesig"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Email</label><input type="email" class="form-control" id="cmPriEmail"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Mobile</label><input type="text" class="form-control" id="cmPriMobile"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Authorised Signatory Name</label><input type="text" class="form-control" id="cmSigName"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Signatory Designation</label><input type="text" class="form-control" id="cmSigDesig"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Signatory PAN</label><input type="text" class="form-control" id="cmSigPan"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Signatory Mobile</label><input type="text" class="form-control" id="cmSigMobile"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Authorisation Letter / Board Resolution (File)</label><input type="file" class="form-control" id="cmSigAuthFile"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Signatory ID Proof (File)</label><input type="file" class="form-control" id="cmSigIdFile"></div>
+                </div>
+
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Grievance Redressal</h6>
+                <div class="row g-3">
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Grievance Officer Name</label><input type="text" class="form-control" id="cmGrievName"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Grievance Email</label><input type="email" class="form-control" id="cmGrievEmail"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Grievance Phone</label><input type="text" class="form-control" id="cmGrievPhone"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Ombudsman Office / Escalation Contact</label><input type="text" class="form-control" id="cmOmbudsman"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">IRDAI Complaint (IGMS) Link</label><input type="url" class="form-control" id="cmIgmsLink" value="https://igms.irda.gov.in"></div>
+                </div>
+              </div>
+
+              <!-- TAB 4: Financials, Agreement & Bank -->
+              <div class="tab-pane fade" id="tabFinancial">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Financial &amp; Trust Details</h6>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Claim Settlement Ratio (%)</label><input type="text" class="form-control" id="cmCsr" placeholder="98.6%"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">CSR Year</label><input type="text" class="form-control" id="cmCsrYear" placeholder="2025-26"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Incurred Claim Ratio (%)</label><input type="text" class="form-control" id="cmIcr" placeholder="72.4%"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Solvency Ratio</label><input type="text" class="form-control" id="cmSolvency" placeholder="1.85"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">AUM (₹ Cr)</label><input type="text" class="form-control" id="cmAum"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Branches</label><input type="number" class="form-control" id="cmBranches"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Network Hospitals (Health)</label><input type="number" class="form-control" id="cmHospitals"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Network Garages (Vehicle)</label><input type="number" class="form-control" id="cmGarages"></div>
+                </div>
+
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Distribution &amp; Agreement</h6>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Tie-Up Type</label><select class="form-select" id="cmTieUp"><option>Direct</option><option>Via Agent</option><option>Via Broker</option><option>Via Aggregator</option></select></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Agreement Signed</label><select class="form-select" id="cmAgrSigned"><option>Yes</option><option>No</option></select></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Agreement Date</label><input type="date" class="form-control" id="cmAgrDate"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Valid-Till Date</label><input type="date" class="form-control" id="cmAgrValid"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Payout Frequency</label><select class="form-select" id="cmPayoutFreq"><option>Monthly</option><option>Fortnightly</option><option>Weekly</option></select></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Lead-Sharing Mode</label><select class="form-select" id="cmLeadMode"><option>Portal</option><option>API</option><option>Email</option></select></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Agreement Copy (File)</label><input type="file" class="form-control" id="cmAgrFile"></div>
+                </div>
+
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">Payment &amp; Settlement (Encrypted)</h6>
+                <div class="row g-3">
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Account Holder Name</label><input type="text" class="form-control" id="cmBankHolder"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Bank Name</label><input type="text" class="form-control" id="cmBankName"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Branch</label><input type="text" class="form-control" id="cmBankBranch"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Account Number</label><input type="password" class="form-control" id="cmBankAcc" placeholder="Encrypted"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">IFSC Code</label><input type="text" class="form-control" id="cmBankIfsc"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Settlement Cycle</label><input type="text" class="form-control" id="cmSettleCycle" placeholder="T+2 Days"></div>
+                  <div class="col-md-3"><label class="form-label small fw-semibold">Cancelled Cheque (File)</label><input type="file" class="form-control" id="cmChequeFile"></div>
+                </div>
+              </div>
+
+              <!-- TAB 5: Integration, Compliance & Admin Verification -->
+              <div class="tab-pane fade" id="tabAdmin">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">API Integration &amp; Compliance</h6>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-3"><label class="form-label small fw-semibold">API Available</label><select class="form-select" id="cmApiAvail"><option>No</option><option>Yes</option></select></div>
+                  <div class="col-md-5"><label class="form-label small fw-semibold">API Base URL</label><input type="url" class="form-control" id="cmApiUrl"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">API Key / Credentials (Encrypted)</label><input type="password" class="form-control" id="cmApiKey"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Webhook URL</label><input type="url" class="form-control" id="cmWebhook"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Technical Contact Name</label><input type="text" class="form-control" id="cmTechName"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Technical Contact Email</label><input type="email" class="form-control" id="cmTechEmail"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">Data Protection / Privacy Policy Link</label><input type="url" class="form-control" id="cmPrivacyUrl"></div>
+                  <div class="col-md-6"><label class="form-label small fw-semibold">CERT-In Audit Date</label><input type="date" class="form-control" id="cmCertInDate"></div>
+                  <div class="col-12 d-flex flex-wrap gap-3">
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="cmDeclTruth" checked><label class="form-check-label small" for="cmDeclTruth">Truthfulness &amp; T&amp;C Declaration</label></div>
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="cmDeclIrdai" checked><label class="form-check-label small" for="cmDeclIrdai">IRDAI Registration Valid &amp; Not Suspended</label></div>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-3 bg-light border">
+                  <h6 class="fw-bold text-danger border-bottom pb-2 mb-3"><i class="bi bi-shield-lock me-1"></i>Admin-Only Verification Controls</h6>
+                  <div class="row g-3">
+                    <div class="col-md-3">
+                      <label class="form-label small fw-semibold">Verification Status *</label>
+                      <select class="form-select" id="cmVerifyStatus">
+                        <option value="Pending">Pending</option>
+                        <option value="Under Review">Under Review</option>
+                        <option value="Verified">Verified</option>
+                        <option value="Rejected">Rejected</option>
+                        <option value="Suspended">Suspended</option>
+                      </select>
+                    </div>
+                    <div class="col-md-3"><label class="form-label small fw-semibold">IRDAI Check Done</label><select class="form-select" id="cmIrdaiChecked"><option>No</option><option>Yes</option></select></div>
+                    <div class="col-md-3"><label class="form-label small fw-semibold">IRDAI Check Date</label><input type="date" class="form-control" id="cmIrdaiCheckDate"></div>
+                    <div class="col-md-3"><label class="form-label small fw-semibold">Re-verification Due Date</label><input type="date" class="form-control" id="cmReverifyDate"></div>
+                    <div class="col-md-3"><label class="form-label small fw-semibold">Risk Flag</label><select class="form-select" id="cmRiskFlag"><option>Low</option><option>Medium</option><option>High</option></select></div>
+                    <div class="col-md-9"><label class="form-label small fw-semibold">Rejection Reason / Internal Remarks</label><input type="text" class="form-control" id="cmAdminRemarks" placeholder="Notes or rejection reason if applicable..."></div>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="row g-2">
-              <div class="col-6"><label class="form-label fw-medium">Contact Email</label><input type="email" class="form-control" id="cmEmail"></div>
-              <div class="col-6"><label class="form-label fw-medium">Contact Phone</label><input type="text" class="form-control" id="cmPhone"></div>
-            </div>
           </div>
-          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-pk">Save Company</button></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-pk"><i class="bi bi-check2-circle me-1"></i>Save Company &amp; Verification</button>
+          </div>
         </form>
       </div>
     </div>
@@ -108,9 +299,13 @@
       document.getElementById("compBody").innerHTML = list.map(function (c) {
         var polCount = db.policies.filter(function (p) { return p.companyId === c.id; }).length;
         var agCount = db.agents.filter(function (a) { return a.companies.some(function (ac) { return ac.companyId === c.id && ac.status === "Approved"; }); }).length;
+        var isInactive = c.status !== "Active";
+        var reasonIcon = isInactive
+          ? '<button type="button" class="pk-deactivated-reason-btn me-2" title="View deactivation reason" onclick="showDeactivationReason(\'' + c.id + '\')"><i class="bi bi-exclamation-circle-fill"></i></button>'
+          : '';
         return (
-          '<tr>' +
-          '  <td><span class="badge bg-teal-subtle text-dark border me-2">' + c.shortCode + '</span><strong>' + c.name + '</strong></td>' +
+          '<tr class="' + (isInactive ? 'pk-company-deactivated' : '') + '">' +
+          '  <td>' + reasonIcon + '<span class="badge bg-teal-subtle text-dark border me-2">' + c.shortCode + '</span><strong>' + c.name + '</strong>' + (isInactive ? ' <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size:0.7rem;">Deactivated</span>' : '') + '</td>' +
           '  <td>' + c.types.map(function (t) { return '<span class="badge bg-light text-dark border me-1">' + t + '</span>'; }).join("") + '</td>' +
           '  <td class="small">' + (c.contactEmail || "—") + '<br><span class="text-muted">' + (c.contactPhone || "") + '</span></td>' +
           '  <td>' + polCount + '</td>' +
@@ -126,17 +321,47 @@
       }).join("");
     }
 
+    function copyRegAddr() {
+      var same = document.getElementById("cmSameAddr").checked;
+      if (same) {
+        document.getElementById("cmHoAddr1").value = document.getElementById("cmRegAddr1").value;
+        document.getElementById("cmHoAddr2").value = document.getElementById("cmRegAddr2").value;
+        document.getElementById("cmHoCity").value = document.getElementById("cmCity").value;
+        document.getElementById("cmHoState").value = document.getElementById("cmRegState").value;
+        document.getElementById("cmHoPin").value = document.getElementById("cmRegPin").value;
+      }
+    }
+
     function openCompForm(id) {
       var db = PK.store.loadDB();
       var c = id ? PK.store.getCompany(db, id) : null;
-      document.getElementById("cmTitle").textContent = c ? "Edit Company" : "Add Company";
+      document.getElementById("cmTitle").textContent = c ? "Edit & Verify Company — " + c.name : "Register New Insurance Company";
       document.getElementById("cmId").value = c ? c.id : "";
+      document.getElementById("cmLegalName").value = c ? (c.legalName || c.name) : "";
       document.getElementById("cmName").value = c ? c.name : "";
       document.getElementById("cmCode").value = c ? c.shortCode : "";
+      document.getElementById("cmEstYear").value = c ? (c.estYear || "") : "";
+      document.getElementById("cmCompType").value = c ? (c.companyType || "Private") : "Private";
+      document.getElementById("cmWebsite").value = c ? (c.website || "") : "";
+      document.getElementById("cmDesc").value = c ? (c.description || "") : "";
+      document.getElementById("cmIrdaiNo").value = c ? (c.irdaiNumber || "") : "";
+      document.getElementById("cmIrdaiClass").value = c ? (c.irdaiClass || "Life") : "Life";
+      document.getElementById("cmIrdaiStatus").value = c ? (c.irdaiStatus || "Active") : "Active";
+      document.getElementById("cmIrdaiDate").value = c ? (c.irdaiDate || "") : "";
+      document.getElementById("cmIrdaiValidTill").value = c ? (c.irdaiValidTill || "") : "";
+      document.getElementById("cmCin").value = c ? (c.cin || "") : "";
+      document.getElementById("cmPan").value = c ? (c.pan || "") : "";
+      document.getElementById("cmGst").value = c ? (c.gst || "") : "";
       document.getElementById("cmCity").value = c ? (c.city || "") : "Mumbai";
       document.getElementById("cmEmail").value = c ? (c.contactEmail || "") : "";
       document.getElementById("cmPhone").value = c ? (c.contactPhone || "") : "";
-      document.querySelectorAll(".cm-type").forEach(function (chk) { chk.checked = c ? c.types.indexOf(chk.value) !== -1 : true; });
+      document.getElementById("cmVerifyStatus").value = c ? (c.verificationStatus || "Verified") : "Pending";
+      document.getElementById("cmIrdaiChecked").value = c ? (c.irdaiChecked || "No") : "No";
+      document.getElementById("cmRiskFlag").value = c ? (c.riskFlag || "Low") : "Low";
+      document.getElementById("cmAdminRemarks").value = c ? (c.adminRemarks || "") : "";
+      document.querySelectorAll(".cm-type").forEach(function (chk) {
+        chk.checked = c ? c.types.indexOf(chk.value) !== -1 : (chk.value === "Life" || chk.value === "Health");
+      });
       compModal.show();
     }
 
@@ -147,34 +372,119 @@
       if (types.length === 0) { PK.ui.toast("Select at least one insurance type.", "warning"); return; }
       var db = PK.store.loadDB();
       var id = document.getElementById("cmId").value;
+      var vStatus = document.getElementById("cmVerifyStatus").value;
       var payload = {
+        legalName: document.getElementById("cmLegalName").value.trim(),
         name: document.getElementById("cmName").value.trim(),
         shortCode: document.getElementById("cmCode").value.trim().toUpperCase(),
+        estYear: document.getElementById("cmEstYear").value.trim(),
+        companyType: document.getElementById("cmCompType").value,
+        website: document.getElementById("cmWebsite").value.trim(),
+        description: document.getElementById("cmDesc").value.trim(),
+        irdaiNumber: document.getElementById("cmIrdaiNo").value.trim(),
+        irdaiClass: document.getElementById("cmIrdaiClass").value,
+        irdaiStatus: document.getElementById("cmIrdaiStatus").value,
+        irdaiDate: document.getElementById("cmIrdaiDate").value,
+        irdaiValidTill: document.getElementById("cmIrdaiValidTill").value,
+        cin: document.getElementById("cmCin").value.trim().toUpperCase(),
+        pan: document.getElementById("cmPan").value.trim().toUpperCase(),
+        gst: document.getElementById("cmGst").value.trim().toUpperCase(),
         city: document.getElementById("cmCity").value.trim(),
         contactEmail: document.getElementById("cmEmail").value.trim(),
         contactPhone: document.getElementById("cmPhone").value.trim(),
+        verificationStatus: vStatus,
+        irdaiChecked: document.getElementById("cmIrdaiChecked").value,
+        riskFlag: document.getElementById("cmRiskFlag").value,
+        adminRemarks: document.getElementById("cmAdminRemarks").value.trim(),
+        verifiedBy: vStatus === "Verified" ? ctx.session.name : "",
+        verifiedOn: vStatus === "Verified" ? PK.store.todayStr() : "",
         types: types
       };
       if (id) {
-        Object.assign(PK.store.getCompany(db, id), payload);
+        var existing = PK.store.getCompany(db, id);
+        Object.assign(existing, payload);
+        if (vStatus === "Suspended" || vStatus === "Rejected") {
+          existing.status = "Inactive";
+          existing.deactivationReason = payload.adminRemarks || ("Company " + vStatus + " by Admin");
+        }
+        PK.store.addLog(db, ctx.session.name, "Updated company " + payload.name + " (Verification: " + vStatus + ")");
       } else {
         payload.id = "CMP-" + payload.shortCode + "-" + (db.companies.length + 1);
-        payload.status = "Active";
+        payload.status = (vStatus === "Verified") ? "Active" : "Inactive";
+        if (payload.status === "Inactive") {
+          payload.deactivationReason = "Pending Admin Verification (" + vStatus + ")";
+        }
         db.companies.push(payload);
+        PK.store.addLog(db, ctx.session.name, "Registered company " + payload.name + " (Status: " + vStatus + ")");
       }
       PK.store.saveDB(db);
       compModal.hide();
       renderCompanies();
-      PK.ui.toast("Company saved!", "success");
+      PK.ui.toast("Company saved (" + vStatus + ")!", "success");
+    }
+
+    function showDeactivationReason(id) {
+      var db = PK.store.loadDB();
+      var c = PK.store.getCompany(db, id);
+      if (!c) return;
+      var reason = c.deactivationReason || "No reason specified by administrator.";
+      var when = c.deactivatedAt ? '<div class="small text-muted mt-2">Deactivated on: ' + c.deactivatedAt + '</div>' : '';
+      PK.ui.alert(
+        '<div class="text-start bg-danger-subtle border border-danger-subtle rounded-3 p-3 text-danger-emphasis">' +
+        '  <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1"></i>Deactivation Reason:</div>' +
+        '  <div>' + reason + '</div>' + when +
+        '</div>' +
+        '<div class="small text-muted mt-2">All policies under <strong>' + c.name + '</strong> are automatically disabled while this company is deactivated.</div>',
+        c.name + " — Deactivated",
+        "danger"
+      );
     }
 
     function toggleCompStatus(id) {
       var db = PK.store.loadDB();
       var c = PK.store.getCompany(db, id);
-      c.status = c.status === "Active" ? "Inactive" : "Active";
-      PK.store.saveDB(db);
-      renderCompanies();
-      PK.ui.toast(c.name + " marked " + c.status, "info");
+      if (!c) return;
+      if (c.status === "Active") {
+        PK.ui.prompt(
+          "Please provide a reason for deactivating <strong>" + c.name + "</strong>. All policies from this company will be disabled.",
+          "Deactivate Company",
+          {
+            variant: "danger",
+            inputLabel: "Deactivation Reason",
+            placeholder: "e.g., Regulatory compliance review, IRDAI suspension, or temporary partner hold...",
+            okText: "Deactivate Company"
+          }
+        ).then(function (reason) {
+          if (!reason) return;
+          var db2 = PK.store.loadDB();
+          var c2 = PK.store.getCompany(db2, id);
+          c2.status = "Inactive";
+          c2.deactivationReason = reason;
+          c2.deactivatedAt = PK.store.nowStr();
+          PK.store.addLog(db2, ctx.session.name, "Deactivated company " + c2.name + ": " + reason);
+          PK.store.saveDB(db2);
+          renderCompanies();
+          PK.ui.toast(c2.name + " deactivated & its policies disabled.", "warning");
+        });
+      } else {
+        PK.ui.confirm(
+          "Activate <strong>" + c.name + "</strong>? All its active policies will become available again.",
+          "Activate Company",
+          "success",
+          "Activate"
+        ).then(function (ok) {
+          if (!ok) return;
+          var db2 = PK.store.loadDB();
+          var c2 = PK.store.getCompany(db2, id);
+          c2.status = "Active";
+          delete c2.deactivationReason;
+          delete c2.deactivatedAt;
+          PK.store.addLog(db2, ctx.session.name, "Activated company " + c2.name);
+          PK.store.saveDB(db2);
+          renderCompanies();
+          PK.ui.toast(c2.name + " activated!", "success");
+        });
+      }
     }
 
     function viewCompany(id) {

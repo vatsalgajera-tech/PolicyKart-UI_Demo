@@ -110,31 +110,31 @@
       var c = db.categories.find(function (x) { return x.id === id; });
       c.status = c.status === "Active" ? "Inactive" : "Active";
       var affected = 0;
-      if (c.status === "Inactive") {
-        db.policies.forEach(function (p) {
-          if (p.category === c.name && p.status !== "Inactive") {
-            p.status = "Inactive";
-            affected++;
-          }
-        });
-      }
+      db.policies.forEach(function (p) {
+        if (p.category === c.name && p.status !== c.status) {
+          p.status = c.status;
+          affected++;
+        }
+      });
       PK.store.saveDB(db);
       renderCats();
       if (c.status === "Inactive") {
         PK.ui.toast(c.name + " deactivated (" + affected + " policies marked Inactive).", "warning");
       } else {
-        PK.ui.toast(c.name + " activated!", "success");
+        PK.ui.toast(c.name + " activated (" + affected + " policies marked Active)!", "success");
       }
     }
 
     function deleteCat(id, usedCount) {
       if (usedCount > 0) { PK.ui.toast("Cannot delete: " + usedCount + " policies use this category.", "danger"); return; }
-      if (!confirm("Delete this unused category?")) return;
-      var db = PK.store.loadDB();
-      db.categories = db.categories.filter(function (x) { return x.id !== id; });
-      PK.store.saveDB(db);
-      renderCats();
-      PK.ui.toast("Category deleted.", "info");
+      PK.ui.confirm("Delete this unused category?", "Delete Category", "danger", "Delete").then(function (ok) {
+        if (!ok) return;
+        var db = PK.store.loadDB();
+        db.categories = db.categories.filter(function (x) { return x.id !== id; });
+        PK.store.saveDB(db);
+        renderCats();
+        PK.ui.toast("Category deleted.", "info");
+      });
     }
 
     if (ctx) renderCats();

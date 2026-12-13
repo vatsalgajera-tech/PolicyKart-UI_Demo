@@ -17,15 +17,21 @@
         <div class="row g-4">
           <div class="col-lg-6">
             <div class="pk-card p-4">
-              <h5 class="fw-bold mb-3">Agent Profile</h5>
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Agent Profile</h5>
+                <button type="button" class="btn btn-sm btn-outline-pk" id="editProfileBtn" onclick="toggleEditProfile(true)"><i class="bi bi-pencil-square me-1"></i>Edit Profile</button>
+              </div>
               <form onsubmit="saveProfile(event)">
                 <div class="mb-3"><label class="form-label small fw-medium">IRDAI License Number (Read-Only)</label><input type="text" class="form-control bg-light" id="aLicense" readonly></div>
-                <div class="mb-3"><label class="form-label small fw-medium">Full Name</label><input type="text" class="form-control" id="aName" required></div>
-                <div class="mb-3"><label class="form-label small fw-medium">Email</label><input type="email" class="form-control" id="aEmail" required></div>
-                <div class="mb-3"><label class="form-label small fw-medium">Mobile</label><input type="tel" class="form-control" id="aMobile" required></div>
-                <div class="mb-3"><label class="form-label small fw-medium">Agency Name</label><input type="text" class="form-control" id="aAgency"></div>
-                <div class="mb-3"><label class="form-label small fw-medium">Address</label><input type="text" class="form-control" id="aAddr"></div>
-                <button type="submit" class="btn btn-pk">Save Profile</button>
+                <div class="mb-3"><label class="form-label small fw-medium">Full Name</label><input type="text" class="form-control" id="aName" disabled required></div>
+                <div class="mb-3"><label class="form-label small fw-medium">Email</label><input type="email" class="form-control" id="aEmail" disabled required></div>
+                <div class="mb-3"><label class="form-label small fw-medium">Mobile</label><input type="tel" class="form-control" id="aMobile" disabled required></div>
+                <div class="mb-3"><label class="form-label small fw-medium">Agency Name</label><input type="text" class="form-control" id="aAgency" disabled></div>
+                <div class="mb-3"><label class="form-label small fw-medium">Address</label><input type="text" class="form-control" id="aAddr" disabled></div>
+                <div class="d-flex gap-2 d-none" id="profileEditActions">
+                  <button type="submit" class="btn btn-pk">Save Profile</button>
+                  <button type="button" class="btn btn-outline-secondary" onclick="toggleEditProfile(false)">Cancel</button>
+                </div>
               </form>
             </div>
           </div>
@@ -53,8 +59,9 @@
   <script src="../assets/js/ui.js"></script>
   <script>
     var ctx = PK.ui.initShell("agent", "profile", "Agent Profile");
-    if (ctx) {
-      var ag = PK.store.getAgent(ctx.db, ctx.session.id);
+    function loadAgentFields() {
+      var db = PK.store.loadDB();
+      var ag = PK.store.getAgent(db, ctx.session.id);
       document.getElementById("aLicense").value = ag.licenseNumber;
       document.getElementById("aName").value = ag.name;
       document.getElementById("aEmail").value = ag.email;
@@ -62,6 +69,17 @@
       document.getElementById("aAgency").value = ag.agencyName || "";
       document.getElementById("aAddr").value = ag.address || "";
     }
+    if (ctx) loadAgentFields();
+
+    function toggleEditProfile(editing) {
+      ["aName", "aEmail", "aMobile", "aAgency", "aAddr"].forEach(function (id) {
+        document.getElementById(id).disabled = !editing;
+      });
+      document.getElementById("editProfileBtn").classList.toggle("d-none", editing);
+      document.getElementById("profileEditActions").classList.toggle("d-none", !editing);
+      if (!editing) loadAgentFields();
+    }
+
     function saveProfile(e) {
       e.preventDefault();
       var db = PK.store.loadDB();
@@ -74,6 +92,7 @@
       PK.store.saveDB(db);
       PK.store.setSession({ role: "agent", id: ag.id, name: ag.name, email: ag.email });
       PK.ui.refreshTopbar();
+      toggleEditProfile(false);
       PK.ui.toast("Profile saved!", "success");
     }
     function changePwd(e) {

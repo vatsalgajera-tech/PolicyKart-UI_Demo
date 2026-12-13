@@ -181,35 +181,47 @@
     }
 
     function raiseQuery(appId) {
-      var msg = prompt("Enter your query / required correction for the customer:");
-      if (!msg || !msg.trim()) return;
-      var db = PK.store.loadDB();
-      var a = db.applications.find(function (x) { return x.id === appId; });
-      a.status = "Query";
-      a.updatedAt = PK.store.nowStr();
-      a.queries = a.queries || [];
-      a.queries.push({ sender: ctx.session.name + " (Agent)", time: PK.store.nowStr(), message: msg.trim() });
-      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name + " (Agent)", event: "Query raised: " + msg.trim() });
-      PK.store.addLog(db, ctx.session.name, "Raised query on " + a.id);
-      PK.store.saveDB(db);
-      openReview(appId);
-      renderApps();
-      PK.ui.toast("Query sent to customer!", "warning");
+      PK.ui.prompt("Enter your query / required correction for the customer:", "Raise Query", {
+        variant: "warning",
+        inputLabel: "Query Message",
+        placeholder: "Describe what needs to be corrected or uploaded...",
+        okText: "Send Query"
+      }).then(function (msg) {
+        if (!msg) return;
+        var db = PK.store.loadDB();
+        var a = db.applications.find(function (x) { return x.id === appId; });
+        a.status = "Query";
+        a.updatedAt = PK.store.nowStr();
+        a.queries = a.queries || [];
+        a.queries.push({ sender: ctx.session.name + " (Agent)", time: PK.store.nowStr(), message: msg });
+        a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name + " (Agent)", event: "Query raised: " + msg });
+        PK.store.addLog(db, ctx.session.name, "Raised query on " + a.id);
+        PK.store.saveDB(db);
+        openReview(appId);
+        renderApps();
+        PK.ui.toast("Query sent to customer!", "warning");
+      });
     }
 
     function rejectApp(appId) {
-      var reason = prompt("Enter required rejection reason (will notify customer):");
-      if (!reason || !reason.trim()) return;
-      var db = PK.store.loadDB();
-      var a = db.applications.find(function (x) { return x.id === appId; });
-      a.status = "Rejected";
-      a.rejectReason = reason.trim();
-      a.updatedAt = PK.store.nowStr();
-      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name + " (Agent)", event: "Rejected: " + reason.trim() });
-      PK.store.saveDB(db);
-      revModal.hide();
-      renderApps();
-      PK.ui.toast("Application rejected & customer notified.", "danger");
+      PK.ui.prompt("Enter required rejection reason (will notify customer):", "Reject Application", {
+        variant: "danger",
+        inputLabel: "Rejection Reason",
+        placeholder: "Provide a clear reason for rejection...",
+        okText: "Reject Application"
+      }).then(function (reason) {
+        if (!reason) return;
+        var db = PK.store.loadDB();
+        var a = db.applications.find(function (x) { return x.id === appId; });
+        a.status = "Rejected";
+        a.rejectReason = reason;
+        a.updatedAt = PK.store.nowStr();
+        a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name + " (Agent)", event: "Rejected: " + reason });
+        PK.store.saveDB(db);
+        revModal.hide();
+        renderApps();
+        PK.ui.toast("Application rejected & customer notified.", "danger");
+      });
     }
 
     function genPdf(appId) {

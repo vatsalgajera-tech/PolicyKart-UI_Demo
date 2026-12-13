@@ -61,9 +61,38 @@
               <div class="col-12">
                 <label class="form-label small fw-medium">Required Insurance Type(s) *</label>
                 <div class="d-flex gap-3">
-                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Life" id="tLife"><label class="form-check-label" for="tLife">Life</label></div>
-                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Vehicle" id="tVeh"><label class="form-check-label" for="tVeh">Vehicle</label></div>
-                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Health" id="tHlt" checked><label class="form-check-label" for="tHlt">Health</label></div>
+                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Life" id="tLife" onchange="toggleCustTypeFields()"><label class="form-check-label" for="tLife">Life</label></div>
+                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Vehicle" id="tVeh" onchange="toggleCustTypeFields()"><label class="form-check-label" for="tVeh">Vehicle</label></div>
+                  <div class="form-check"><input class="form-check-input cm-type" type="checkbox" value="Health" id="tHlt" checked onchange="toggleCustTypeFields()"><label class="form-check-label" for="tHlt">Health</label></div>
+                </div>
+              </div>
+              <!-- Category-Specific Eligibility Inputs -->
+              <div class="col-12 d-none" id="custVehFields">
+                <div class="p-3 rounded bg-light border">
+                  <div class="fw-semibold small text-teal mb-2"><i class="bi bi-car-front me-1"></i>Vehicle Insurance Details</div>
+                  <div class="row g-2">
+                    <div class="col-md-4"><label class="form-label small">Vehicle Type</label><select class="form-select form-select-sm" id="cmVehType"><option>Private Car</option><option>Two-Wheeler</option><option>E-Vehicle</option><option>Commercial</option></select></div>
+                    <div class="col-md-4"><label class="form-label small">Vehicle Registration Number</label><input type="text" class="form-control form-control-sm" id="cmVehNo" placeholder="e.g. MH02AB1234"></div>
+                    <div class="col-md-4"><label class="form-label small">Vehicle Age (Years)</label><input type="number" class="form-control form-control-sm" id="cmVehAge" value="2" min="0" max="30"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12 d-none" id="custHealthFields">
+                <div class="p-3 rounded bg-light border">
+                  <div class="fw-semibold small text-teal mb-2"><i class="bi bi-hospital me-1"></i>Health Insurance Details</div>
+                  <div class="row g-2 align-items-center">
+                    <div class="col-md-4"><label class="form-label small">Members to Cover</label><input type="number" class="form-control form-control-sm" id="cmMembers" value="1" min="1" max="10"></div>
+                    <div class="col-md-8 pt-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="cmHasPED"><label class="form-check-label small" for="cmHasPED">Has Pre-Existing Disease (Diabetes, BP, Thyroid, etc.)</label></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12 d-none" id="custLifeFields">
+                <div class="p-3 rounded bg-light border">
+                  <div class="fw-semibold small text-teal mb-2"><i class="bi bi-heart-pulse me-1"></i>Life Insurance Details</div>
+                  <div class="row g-2 align-items-center">
+                    <div class="col-md-6"><label class="form-label small">Occupation</label><input type="text" class="form-control form-control-sm" id="cmOcc" placeholder="e.g. Salaried, Business, Pilot"></div>
+                    <div class="col-md-6 pt-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="cmSmoker"><label class="form-check-label small" for="cmSmoker">Smoker / Tobacco User</label></div></div>
+                  </div>
                 </div>
               </div>
               <div class="col-12"><label class="form-label small fw-medium">Notes</label><textarea class="form-control" rows="2" id="cmNotes"></textarea></div>
@@ -147,6 +176,12 @@
       document.getElementById("tHlt").checked = true;
     }
 
+    function toggleCustTypeFields() {
+      document.getElementById("custVehFields").classList.toggle("d-none", !document.getElementById("tVeh").checked);
+      document.getElementById("custHealthFields").classList.toggle("d-none", !document.getElementById("tHlt").checked);
+      document.getElementById("custLifeFields").classList.toggle("d-none", !document.getElementById("tLife").checked);
+    }
+
     function openCustModal(id) {
       var db = PK.store.loadDB();
       var c = id ? PK.store.getCustomer(db, id) : null;
@@ -159,8 +194,16 @@
       document.getElementById("cmGender").value = c ? c.gender : "Male";
       document.getElementById("cmCity").value = c ? c.city : "Mumbai";
       document.getElementById("cmIncome").value = c ? c.annualIncome : 600000;
+      document.getElementById("cmVehType").value = c && c.vehicleType ? c.vehicleType : "Private Car";
+      document.getElementById("cmVehNo").value = c && c.vehicleNumber ? c.vehicleNumber : "";
+      document.getElementById("cmVehAge").value = c && c.vehicleAge !== undefined ? c.vehicleAge : 2;
+      document.getElementById("cmMembers").value = c && c.familyMembers ? c.familyMembers : 1;
+      document.getElementById("cmHasPED").checked = !!(c && c.hasPED);
+      document.getElementById("cmOcc").value = c && c.occupation ? c.occupation : "";
+      document.getElementById("cmSmoker").checked = !!(c && c.isSmoker);
       document.getElementById("cmNotes").value = c ? (c.notes || "") : "";
       document.querySelectorAll(".cm-type").forEach(function (chk) { chk.checked = c ? c.requiredTypes.indexOf(chk.value) !== -1 : chk.value === "Health"; });
+      toggleCustTypeFields();
       custModal.show();
     }
 
@@ -174,6 +217,15 @@
       var agId = ctx.session.id;
       var id = document.getElementById("cmId").value;
       var mobile = document.getElementById("cmMobile").value.trim();
+      var extraFields = {
+        vehicleType: document.getElementById("tVeh").checked ? document.getElementById("cmVehType").value : "",
+        vehicleNumber: document.getElementById("tVeh").checked ? document.getElementById("cmVehNo").value.trim().toUpperCase() : "",
+        vehicleAge: document.getElementById("tVeh").checked ? Number(document.getElementById("cmVehAge").value || 0) : 0,
+        familyMembers: document.getElementById("tHlt").checked ? Number(document.getElementById("cmMembers").value || 1) : 1,
+        hasPED: document.getElementById("tHlt").checked ? document.getElementById("cmHasPED").checked : false,
+        occupation: document.getElementById("tLife").checked ? document.getElementById("cmOcc").value.trim() : "",
+        isSmoker: document.getElementById("tLife").checked ? document.getElementById("cmSmoker").checked : false
+      };
 
       if (id) {
         var c = PK.store.getCustomer(db, id);
@@ -186,6 +238,7 @@
         c.annualIncome = Number(document.getElementById("cmIncome").value);
         c.requiredTypes = types;
         c.notes = document.getElementById("cmNotes").value.trim();
+        Object.assign(c, extraFields);
       } else {
         // CUS-4 duplicate recognition by mobile number
         var existing = db.customers.find(function (x) { return x.mobile === mobile; });
@@ -194,11 +247,12 @@
           existing.agentStatuses = existing.agentStatuses || {};
           if (!existing.agentStatuses[agId]) existing.agentStatuses[agId] = "New";
           existing.requiredTypes = Array.from(new Set((existing.requiredTypes || []).concat(types)));
+          Object.assign(existing, extraFields);
           PK.ui.toast("Existing customer (" + existing.id + ") recognized by mobile & added to your list!", "info");
         } else {
           var newId = PK.store.nextId(db, "customerCounter", "CUST");
           var agSt = {}; agSt[agId] = "New";
-          db.customers.unshift({
+          db.customers.unshift(Object.assign({
             id: newId,
             name: document.getElementById("cmName").value.trim(),
             mobile: mobile,
@@ -215,7 +269,7 @@
             agentStatuses: agSt,
             notes: document.getElementById("cmNotes").value.trim(),
             createdAt: PK.store.todayStr()
-          });
+          }, extraFields));
           PK.ui.toast("New customer added (" + newId + ")!", "success");
         }
       }
@@ -238,13 +292,15 @@
     }
 
     function deleteCust(cid) {
-      if (!confirm("Remove this customer from your list?")) return;
-      var db = PK.store.loadDB();
-      var c = PK.store.getCustomer(db, cid);
-      c.agentIds = c.agentIds.filter(function (id) { return id !== ctx.session.id; });
-      PK.store.saveDB(db);
-      render();
-      PK.ui.toast("Customer removed from your list.", "info");
+      PK.ui.confirm("Remove this customer from your list?", "Remove Customer", "danger", "Remove").then(function (ok) {
+        if (!ok) return;
+        var db = PK.store.loadDB();
+        var c = PK.store.getCustomer(db, cid);
+        c.agentIds = c.agentIds.filter(function (id) { return id !== ctx.session.id; });
+        PK.store.saveDB(db);
+        render();
+        PK.ui.toast("Customer removed from your list.", "info");
+      });
     }
 
     if (ctx) {

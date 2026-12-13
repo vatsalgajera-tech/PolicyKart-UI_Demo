@@ -106,8 +106,11 @@ window.PK = window.PK || {};
   }
 
   function logout() {
-    window.PK.store.clearSession();
-    window.location.href = "../index.html";
+    pkConfirm("Are you sure you want to sign out of your PolicyKart account?", "Confirm Sign Out", "warning", "Sign Out").then(function (ok) {
+      if (!ok) return;
+      window.PK.store.clearSession();
+      window.location.href = "../index.html";
+    });
   }
 
   var _currentTitle = "";
@@ -117,16 +120,20 @@ window.PK = window.PK || {};
     var session = window.PK.store.getSession();
     var topbar = document.getElementById("pkTopbar");
     if (!topbar || !session) return;
+    var roleText = session.role ? (session.role.charAt(0).toUpperCase() + session.role.slice(1)) : "User";
     topbar.innerHTML =
       '<div class="d-flex align-items-center gap-2">' +
       '  <button class="btn btn-sm btn-outline-secondary d-lg-none" onclick="document.getElementById(\'pkSidebar\').classList.toggle(\'show\')"><i class="bi bi-list fs-5"></i></button>' +
       '  <h5 class="mb-0 fw-bold">' + _currentTitle + '</h5>' +
       '</div>' +
-      '<div class="d-flex align-items-center gap-3">' +
-      '  <span class="badge bg-light text-dark border d-none d-md-inline-flex align-items-center gap-1 px-2 py-1">' +
-      '    <i class="bi bi-person-check-fill text-success"></i> ' + session.name + ' <span class="text-muted">(' + session.id + ')</span>' +
-      '  </span>' +
-      '  <a href="profile.html" class="btn btn-sm btn-outline-pk"><i class="bi bi-person-gear me-1"></i>Profile</a>' +
+      '<div class="d-flex align-items-center gap-2">' +
+      '  <div class="d-inline-flex align-items-center gap-2 bg-light border rounded-pill px-3 py-1">' +
+      '    <i class="bi bi-person-check-fill text-success"></i>' +
+      '    <span class="fw-semibold small text-dark">' + session.name + '</span>' +
+      '    <span class="text-muted small">|</span>' +
+      '    <span class="badge bg-teal-subtle text-teal border border-success-subtle rounded-pill" style="font-size:0.72rem;">' + roleText + '</span>' +
+      '    <span class="text-muted small font-monospace" style="font-size:0.78rem;">ID: ' + session.id + '</span>' +
+      '  </div>' +
       '</div>';
   }
 
@@ -160,12 +167,6 @@ window.PK = window.PK || {};
         return '<a href="' + item.href + '" class="pk-nav-link' + activeCls + '"><i class="bi ' + item.icon + '"></i><span>' + item.label + '</span>' + badge + '</a>';
       }).join("");
 
-      var todayStr = window.PK.store.todayStr();
-      var previewLink = (db.links || []).find(function (l) {
-        return l.status === "Active" && (!l.expiresAt || l.expiresAt >= todayStr);
-      });
-      var previewToken = previewLink ? previewLink.token : "PK-LNK-SNEHA01";
-
       sidebar.innerHTML =
         '<div class="pk-sidebar-header">' +
         '  <a href="../index.html" class="pk-brand-badge"><span class="pk-brand-icon"><i class="bi bi-shield-fill-check"></i></span><span>PolicyKart</span></a>' +
@@ -173,12 +174,9 @@ window.PK = window.PK || {};
         '</div>' +
         '<div class="pk-sidebar-nav">' +
         '  <div class="pk-nav-section">Workspace</div>' + navHtml +
-        '  <div class="pk-nav-section mt-3">Customer Journey</div>' +
-        '  <a href="../policy-link.html?token=' + previewToken + '" class="pk-nav-link text-teal"><i class="bi bi-link-45deg"></i><span>Preview Customer Link</span></a>' +
         '</div>' +
         '<div class="p-3 border-top">' +
-        '  <button class="btn btn-sm btn-outline-danger w-100 mb-2" onclick="PK.ui.logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>' +
-        '  <div class="text-center"><button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" style="font-size:0.75rem;" onclick="PK.ui.resetDemo()">Restore Default Records</button></div>' +
+        '  <button class="btn btn-sm btn-outline-danger w-100" onclick="PK.ui.logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>' +
         '</div>';
 
       if (!document.getElementById("pkSidebarBackdrop")) {
@@ -192,21 +190,162 @@ window.PK = window.PK || {};
 
     renderTopbar(pageTitle);
 
+    var mainEl = document.querySelector(".pk-main");
+    if (mainEl && !document.getElementById("pkMainFooter")) {
+      var footer = document.createElement("footer");
+      footer.id = "pkMainFooter";
+      footer.className = "pk-footer no-print";
+      footer.innerHTML =
+        '<div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">' +
+        '  <div>&copy; ' + new Date().getFullYear() + ' <strong>PolicyKart</strong> Insurance Distribution &amp; Policy Management Portal. All rights reserved.</div>' +
+        '  <div class="d-flex gap-3">' +
+        '    <span>IRDAI Compliant Demo</span>' +
+        '    <span>&bull;</span>' +
+        '    <span>Support: support@policykart.in</span>' +
+        '  </div>' +
+        '</div>';
+      mainEl.appendChild(footer);
+    }
+
     return { session: session, db: db };
   }
 
+  function showDialog(opts) {
+    return new Promise(function (resolve) {
+      var existing = document.getElementById("pkSystemDialogModal");
+      if (existing) existing.remove();
+
+      var mode = opts.mode || "alert"; // alert | confirm | prompt
+      var variant = opts.variant || "primary"; // primary | danger | warning | success | info
+      var iconMap = {
+        primary: { bg: "bg-primary-subtle text-primary", icon: "bi-info-circle-fill" },
+        danger: { bg: "bg-danger-subtle text-danger", icon: "bi-exclamation-triangle-fill" },
+        warning: { bg: "bg-warning-subtle text-warning", icon: "bi-exclamation-circle-fill" },
+        success: { bg: "bg-success-subtle text-success", icon: "bi-check-circle-fill" },
+        info: { bg: "bg-info-subtle text-info", icon: "bi-info-circle-fill" }
+      };
+      var ic = iconMap[variant] || iconMap.primary;
+
+      var div = document.createElement("div");
+      div.id = "pkSystemDialogModal";
+      div.className = "modal fade pk-dialog-modal";
+      div.tabIndex = -1;
+      div.setAttribute("data-bs-backdrop", "static");
+
+      var inputHtml = mode === "prompt"
+        ? '<div class="mt-3 text-start"><label class="form-label small fw-semibold">' + (opts.inputLabel || "Details") + '</label><textarea id="pkDialogInput" class="form-control" rows="2" placeholder="' + (opts.placeholder || "Enter details...") + '">' + (opts.defaultValue || "") + '</textarea><div id="pkDialogError" class="text-danger small mt-1 d-none">Please enter a valid value.</div></div>'
+        : "";
+
+      var cancelBtn = mode !== "alert"
+        ? '<button type="button" class="btn btn-outline-secondary px-4" id="pkDialogCancelBtn">' + (opts.cancelText || "Cancel") + '</button>'
+        : "";
+
+      var okBtnClass = variant === "danger" ? "btn-danger" : variant === "warning" ? "btn-warning" : "btn-pk";
+
+      div.innerHTML =
+        '<div class="modal-dialog modal-dialog-centered">' +
+        '  <div class="modal-content">' +
+        '    <div class="modal-body p-4 text-center">' +
+        '      <div class="pk-dialog-icon ' + ic.bg + ' mx-auto"><i class="bi ' + ic.icon + '"></i></div>' +
+        '      <h5 class="fw-bold mb-2">' + (opts.title || "Notification") + '</h5>' +
+        '      <p class="text-muted mb-0">' + (opts.message || "") + '</p>' +
+        inputHtml +
+        '      <div class="d-flex justify-content-center gap-2 mt-4">' +
+        cancelBtn +
+        '        <button type="button" class="btn ' + okBtnClass + ' px-4" id="pkDialogOkBtn">' + (opts.okText || "OK") + '</button>' +
+        '      </div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      document.body.appendChild(div);
+      var modal = new bootstrap.Modal(div);
+      var resolved = false;
+
+      function finish(val) {
+        if (resolved) return;
+        resolved = true;
+        modal.hide();
+        div.addEventListener("hidden.bs.modal", function () {
+          div.remove();
+          resolve(val);
+        }, { once: true });
+      }
+
+      div.querySelector("#pkDialogOkBtn").addEventListener("click", function () {
+        if (mode === "prompt") {
+          var inputEl = div.querySelector("#pkDialogInput");
+          var val = inputEl.value.trim();
+          if (opts.required !== false && !val) {
+            div.querySelector("#pkDialogError").classList.remove("d-none");
+            inputEl.focus();
+            return;
+          }
+          finish(val);
+        } else if (mode === "confirm") {
+          finish(true);
+        } else {
+          finish(true);
+        }
+      });
+
+      var cancelEl = div.querySelector("#pkDialogCancelBtn");
+      if (cancelEl) {
+        cancelEl.addEventListener("click", function () {
+          finish(mode === "prompt" ? null : false);
+        });
+      }
+
+      modal.show();
+      if (mode === "prompt") {
+        setTimeout(function () {
+          var inp = div.querySelector("#pkDialogInput");
+          if (inp) inp.focus();
+        }, 250);
+      }
+    });
+  }
+
+  function pkAlert(message, title, variant) {
+    return showDialog({ mode: "alert", title: title || "Notice", message: message, variant: variant || "primary" });
+  }
+
+  function pkConfirm(message, title, variant, okText) {
+    return showDialog({ mode: "confirm", title: title || "Confirm Action", message: message, variant: variant || "warning", okText: okText || "Confirm" });
+  }
+
+  function pkPrompt(message, title, opts) {
+    opts = opts || {};
+    return showDialog({
+      mode: "prompt",
+      title: title || "Input Required",
+      message: message,
+      variant: opts.variant || "primary",
+      inputLabel: opts.inputLabel,
+      placeholder: opts.placeholder,
+      defaultValue: opts.defaultValue,
+      required: opts.required,
+      okText: opts.okText || "Submit"
+    });
+  }
+
   function resetDemo() {
-    if (confirm("Restore all portal records (agents, customers, policies, applications, claims) to initial defaults?")) {
-      window.PK.store.resetDB();
-      toast("Default records restored.", "info");
-      setTimeout(function () { window.location.reload(); }, 500);
-    }
+    pkConfirm("Restore all portal records (agents, customers, policies, applications, claims) to initial defaults?", "Restore Default Records", "warning", "Restore").then(function (ok) {
+      if (ok) {
+        window.PK.store.resetDB();
+        toast("Default records restored.", "info");
+        setTimeout(function () { window.location.reload(); }, 500);
+      }
+    });
   }
 
   window.PK.ui = {
     formatINR: formatINR,
     statusBadge: statusBadge,
     toast: toast,
+    alert: pkAlert,
+    confirm: pkConfirm,
+    prompt: pkPrompt,
     openDocumentModal: openDocumentModal,
     requireAuth: requireAuth,
     logout: logout,

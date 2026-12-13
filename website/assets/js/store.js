@@ -91,24 +91,67 @@ window.PK = window.PK || {};
     var company = getCompany(db, policy.companyId);
     var cat = (db.categories || []).find(function (c) { return c.name === policy.category; });
     if (!company || company.status !== "Active" || policy.status !== "Active" || (cat && cat.status !== "Active")) {
-      return { eligible: false, reason: "Policy, company, or category inactive" };
+      return { eligible: false, status: "Not eligible", reason: "Policy, company, or category inactive" };
     }
     if (customer.requiredTypes && customer.requiredTypes.length > 0 && customer.requiredTypes.indexOf(policy.category) === -1) {
-      return { eligible: false, reason: "Category not in customer's required insurance types" };
+      return { eligible: false, status: "Not eligible", reason: "Category not in customer's required insurance types" };
     }
     var rules = policy.eligibility || {};
     var age = Number(customer.age || 30);
     var income = Number(customer.annualIncome || 0);
+    var conditions = [];
+
     if (rules.minAge && age < rules.minAge) {
-      return { eligible: false, reason: "Age " + age + " < min age " + rules.minAge };
+      return { eligible: false, status: "Not eligible", reason: "Minimum age for this plan is " + rules.minAge + " years (applicant is " + age + ")" };
     }
     if (rules.maxAge && age > rules.maxAge) {
-      return { eligible: false, reason: "Age " + age + " > max age " + rules.maxAge };
+      return { eligible: false, status: "Not eligible", reason: "Maximum entry age for this plan is " + rules.maxAge + " years (applicant is " + age + ")" };
     }
     if (rules.minIncome && income < rules.minIncome) {
-      return { eligible: false, reason: "Annual income ₹" + income.toLocaleString("en-IN") + " < min ₹" + rules.minIncome.toLocaleString("en-IN") };
+      return { eligible: false, status: "Not eligible", reason: "Minimum annual income ₹" + rules.minIncome.toLocaleString("en-IN") + " required" };
     }
-    return { eligible: true, reason: "Meets age, income & category rules" };
+    if (customer.isSmoker && rules.smokerAllowed === false) {
+      return { eligible: false, status: "Not eligible", reason: "This plan is only available for non-smokers" };
+    } else if (customer.isSmoker) {
+      conditions.push("Smoker premium loading / nicotine test may apply");
+    }
+    if (customer.hasPED && rules.preExistingAllowed === false) {
+      return { eligible: false, status: "Not eligible", reason: "Pre-existing diseases are not covered under this plan" };
+    } else if (customer.hasPED) {
+      conditions.push("Pre-existing disease waiting period (2–4 years) or medical underwriting applies");
+    }
+
+    // Category-specific eligibility checks
+    if (policy.category === "Vehicle") {
+      if (age < 18) {
+        return { eligible: false, status: "Not eligible", reason: "Vehicle owner must be at least 18 years old with a valid driving licence" };
+      }
+      if (rules.maxVehicleAge && customer.vehicleAge && Number(customer.vehicleAge) > rules.maxVehicleAge) {
+        return { eligible: false, status: "Not eligible", reason: "Vehicle age (" + customer.vehicleAge + " yrs) exceeds max allowed (" + rules.maxVehicleAge + " yrs)" };
+      }
+      if (customer.vehicleType && rules.vehicleTypes && rules.vehicleTypes.indexOf(customer.vehicleType) === -1) {
+        return { eligible: false, status: "Not eligible", reason: "Plan covers " + rules.vehicleTypes.join("/") + " only" };
+      }
+      if (!customer.vehicleNumber) {
+        conditions.push("Valid Vehicle Registration Number & RC required before policy issuance");
+      }
+    } else if (policy.category === "Health") {
+      if (age >= 45 || Number(policy.sumInsured || 0) >= 1000000) {
+        conditions.push("Pre-policy medical check-up required for age 45+ or cover ₹10L+");
+      }
+    } else if (policy.category === "Life") {
+      if (customer.occupation && /mining|pilot|armed|offshore/i.test(customer.occupation)) {
+        conditions.push("Hazardous occupation underwriting / extra premium may apply");
+      }
+      if (age >= 45 || Number(policy.sumInsured || 0) >= 5000000) {
+        conditions.push("Medical underwriting & income proof (ITR/Form 16) required");
+      }
+    }
+
+    if (conditions.length > 0) {
+      return { eligible: true, status: "Eligible with conditions", conditions: conditions, reason: conditions.join("; ") };
+    }
+    return { eligible: true, status: "Eligible", conditions: [], reason: "Meets all age, income, health & category rules" };
   }
 
   function getEligiblePoliciesForCustomer(db, agentId, customerId) {
