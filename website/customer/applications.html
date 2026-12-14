@@ -103,11 +103,6 @@
       }).join("") + '</div>';
 
       var querySection = "";
-      if (a.queries && a.queries.length) {
-        querySection += '<div class="alert alert-warning"><h6 class="fw-bold">Agent Queries &amp; Replies</h6>' + a.queries.map(function (q) {
-          return '<div class="small mb-1"><strong>' + q.sender + '</strong> (' + q.time + '): ' + q.message + '</div>';
-        }).join("") + '</div>';
-      }
       if (a.status === "Query") {
         querySection +=
           '<form class="border rounded p-3 bg-light mb-3" onsubmit="submitQueryReply(event, \'' + a.id + '\')">' +

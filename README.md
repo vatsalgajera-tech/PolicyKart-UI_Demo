@@ -376,6 +376,9 @@ policykart_system_architecture_v3.png
 **View Details**: breakdown of one commission (commission, platform charge, GST, TDS, net)
 **Edit Rates**: changes platform charge, GST and TDS (applies to new commissions)
 **Export**: downloads CSV |
+| 13b. Reports | Centralized download center for all authorized platform data | Cards for Agents, Companies, Policies, Customers, Applications, Payments, Claims, and Revenue & Commissions; printable payment receipts table | **Download CSV**: exports each dataset
+**Download All CSVs**: exports all 8 reports
+**Receipt / PDF**: opens printable payment receipt |
 | 14. Profile | Lets the admin update the profile and change the password | Profile form; change-password form with validation | **Save Profile**: updates details
 **Change Password**: updates password
 **Logout**: ends session |
@@ -431,6 +434,9 @@ policykart_system_architecture_v3.png
 **Reject**: reason required
 **Raise Query**: asks for more information
 **Filters**: status, date |
+| 23b. Reports | Centralized download center for the agent's authorized data | Cards for My Companies, Authorized Policies, My Customers, My Applications, My Payments, My Claims, and My Earnings; printable customer payment receipts table | **Download CSV**: exports each dataset
+**Download All My CSVs**: exports all 7 reports
+**Receipt / PDF**: opens printable customer payment receipt |
 | 24. Profile | Lets the agent update the profile and change the password | Profile form (license number read-only); change-password form | **Save Profile**: updates details
 **Change Password**: updates password
 **Logout**: ends session |
@@ -448,7 +454,6 @@ policykart_system_architecture_v3.png
 **Resume** (existing customers): continues a draft
 **Respond to Query**: replies and resubmits
 **Upload Document**: adds files
-**Retry Payment** (existing customers): pays again without refilling
 **Download Application PDF**: gets submitted form |
 | 27. Policies | Shows approved policies from all agents and policies offered by agents | Tabs: Active, Recommended (offered by my agents), Expired; policy cards with coverage, premium, validity | **Tabs**: switch lists
 **View Details**: coverage, benefits, exclusions, term
@@ -457,7 +462,6 @@ policykart_system_architecture_v3.png
 **Raise Claim**: opens claim form for that policy |
 | 28. Payments | Shows payment history | Transaction list with status; receipts | **View Receipt**: opens receipt
 **Download Receipt**: PDF
-**Retry Payment** (existing customers): for failed payments; new customers retry from the link
 **Filters**: date, status |
 | 29. Claims | Lets the customer view the claimable amount and submit claims | Claimable amount per active policy; claim form (policy, incident date, description, amount, documents); status tracking | **Apply for Claim**: opens form
 **Upload Documents**: attaches evidence
@@ -465,6 +469,9 @@ policykart_system_architecture_v3.png
 **Save Draft**: keeps unsent
 **Track**: claim status timeline
 **Respond to Query**: replies with details |
+| 29b. Reports & Documents | Centralized download center for the customer's own data and uploaded files | Cards for My Policies, My Applications, My Payments, and My Claims; Policy Certificates, Application PDFs, Payment Receipts, and Uploaded KYC/Application/Claim files | **Download CSV**: exports each dataset
+**Download All My CSVs**: exports all 4 reports
+**Policy PDF / Application PDF / Receipt / View & Download**: opens printable PDFs and uploaded documents |
 | 30. Profile | Lets the customer view and update personal information and change their password | Profile view and edit; customer ID read-only; password change | **Edit Profile**: makes fields editable
 **Save**: saves changes
 **Change Password**: updates password

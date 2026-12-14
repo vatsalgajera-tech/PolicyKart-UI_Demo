@@ -439,6 +439,12 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
   opacity: 1 !important;
 }
 
+.modal-dialog {
+  display: flex;
+  align-items: center;
+  min-height: calc(100% - var(--bs-modal-margin, 1.75rem) * 2);
+}
+
 .modal-content {
   border: 1px solid var(--pk-border);
   border-radius: 16px;
@@ -471,7 +477,13 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
   border-radius: 7px;
 }
 
-.pk-dialog-modal .modal-content {
+.pk-dialog-modal .modal-dialog {
+  display: flex;
+  align-items: center;
+  min-height: calc(100% - var(--bs-modal-margin, 1.75rem) * 2);
+}
+
+.modal-content {
   border-radius: 18px;
   overflow: hidden;
 }
@@ -756,6 +768,10 @@ h1, h2, h3, h4, h5, h6, .pk-brand-badge {
   }
   .pk-kpi-label {
     font-size: 0.75rem;
+  }
+  .nav-pills {
+    flex-wrap: wrap;
+    gap: 0.25rem;
   }
   .btn, .btn-sm {
     white-space: nowrap;

@@ -99,9 +99,11 @@
       var cats = a.policyIds.map(function (pid) { var p = PK.store.getPolicy(db, pid); return p ? p.category : ""; }).filter(Boolean);
 
       document.getElementById("rmTitle").textContent = "Review " + a.id + " — " + (cust ? cust.name : "");
-      var queryHtml = (a.queries && a.queries.length) ? '<div class="alert alert-warning mb-3"><h6 class="fw-bold">Query History</h6>' + a.queries.map(function (q) {
-        return '<div class="small"><strong>' + q.sender + '</strong> (' + q.time + '): ' + q.message + '</div>';
-      }).join("") + '</div>' : '';
+      var queryHtml = (a.queries && a.queries.length) ? '<div class="pk-card p-3 mb-3"><h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-teal me-2"></i>Query &amp; Clarification Tracking</h6><div class="pk-timeline">' + a.queries.map(function (q) {
+        var isCust = String(q.sender || "").indexOf("Customer") !== -1;
+        var badge = isCust ? '<span class="badge bg-info-subtle text-info-emphasis border">Customer Response</span>' : '<span class="badge bg-warning-subtle text-warning-emphasis border">Agent Query</span>';
+        return '<div class="pk-timeline-item"><span class="pk-timeline-dot"></span><div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1"><div>' + badge + ' <strong class="small ms-1">' + q.sender + '</strong></div><span class="small text-muted">' + q.time + '</span></div><div class="small text-dark bg-light rounded p-2 border">' + q.message + '</div></div>';
+      }).join("") + '</div></div>' : '';
 
       var docsHtml = '<div class="d-flex flex-wrap gap-2 mb-3">' + (a.documents || []).map(function (d) {
         return '<button class="btn btn-sm btn-outline-secondary" onclick="PK.ui.openDocumentModal(\'Document Preview\',\'<h5>' + d + '</h5><p>Uploaded by ' + (cust ? cust.name : a.customerId) + '</p>\')"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>' + d + '</button>';
