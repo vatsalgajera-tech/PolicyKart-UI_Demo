@@ -112,12 +112,27 @@
       var recentPay = db.payments.filter(function (p) { return p.customerId === cid && p.status === "Success"; })
         .reduce(function (s, p) { return s + Number(p.amount); }, 0);
 
-      // Alerts for queries
+      // Alerts for queries + pending unpaid cart policies
       var queryApps = myApps.filter(function (a) { return a.status === "Query"; });
       var alertsHtml = queryApps.map(function (a) {
         var lastQ = (a.queries && a.queries[a.queries.length - 1]) ? a.queries[a.queries.length - 1].message : "Additional info requested.";
         return '<div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2"><div><strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Agent Query on ' + a.id + ':</strong> ' + lastQ + '</div><a href="applications.html?reply=' + a.id + '" class="btn btn-sm btn-warning fw-semibold">Respond to Query</a></div>';
       }).join("");
+
+      var todayStr = PK.store.todayStr();
+      var draftApps = myApps.filter(function (a) {
+        if (a.status !== "Draft" || a.paymentStatus === "Success") return false;
+        var lnk = a.linkToken ? db.links.find(function (l) { return l.token === a.linkToken; }) : null;
+        if (lnk && (lnk.status === "Revoked" || (lnk.expiresAt && lnk.expiresAt < todayStr))) return false;
+        return true;
+      });
+      alertsHtml += draftApps.map(function (a) {
+        var pol = PK.store.getPolicy(db, (a.policyIds || [])[0]);
+        var pName = pol ? pol.planName : a.primaryCategory;
+        var payUrl = 'applications.html?pay=' + encodeURIComponent(a.id);
+        return '<div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2"><div><strong><i class="bi bi-cart-check-fill me-1"></i>Pending Policy in Cart (' + a.id + '):</strong> ' + pName + ' — ' + PK.ui.formatINR(a.payableAmount) + (a.paymentStatus === "Failed" ? ' (Payment Failed)' : ' unpaid') + '.</div><div class="d-flex gap-2"><a href="' + payUrl + '" class="btn btn-sm ' + (a.paymentStatus === "Failed" ? 'btn-danger' : 'btn-pk') + ' fw-semibold">' + (a.paymentStatus === "Failed" ? 'Retry Pay' : 'Pay Now') + '</a><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeDraftApp(\'' + a.id + '\')">Remove</button></div></div>';
+      }).join("");
+
       document.getElementById("alertsArea").innerHTML = alertsHtml;
 
       var cards = [
@@ -200,6 +215,14 @@
           }
         });
       }
+    }
+
+    function removeDraftApp(appId) {
+      var db = PK.store.loadDB();
+      db.applications = db.applications.filter(function (a) { return !(a.id === appId && a.customerId === ctx.session.id && a.status === "Draft"); });
+      PK.store.saveDB(db);
+      render();
+      PK.ui.toast("Pending policy removed from cart.", "info");
     }
 
     function saveForcePwd(e) {

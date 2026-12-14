@@ -109,13 +109,16 @@
       document.getElementById("rTds").textContent = db.settings.tdsPercent + "%";
       document.getElementById("rFee").textContent = PK.ui.formatINR(db.settings.registrationFee);
 
+      var portalRevenue = regTotal + platTotal;
+
       document.getElementById("revCards").innerHTML = [
+        { l: "Total Portal Revenue (Reg + Platform)", v: PK.ui.formatINR(portalRevenue) },
         { l: "Registration Fees Collected", v: PK.ui.formatINR(regTotal) },
         { l: "Platform Charges Collected", v: PK.ui.formatINR(platTotal) },
         { l: "Net Commission to Agents", v: PK.ui.formatINR(netPaid) },
         { l: "GST & TDS Deducted", v: PK.ui.formatINR(taxDeducted) }
       ].map(function (k) {
-        return '<div class="col-6 col-md-3"><div class="pk-card p-3"><div class="small text-muted">' + k.l + '</div><div class="fs-4 fw-bold text-teal">' + k.v + '</div></div></div>';
+        return '<div class="col-6 col-md"><div class="pk-card p-3 h-100"><div class="small text-muted">' + k.l + '</div><div class="fs-4 fw-bold text-teal">' + k.v + '</div></div></div>';
       }).join("");
 
       document.getElementById("revBody").innerHTML = list.map(function (c) {

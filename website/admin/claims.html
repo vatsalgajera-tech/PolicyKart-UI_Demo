@@ -127,17 +127,27 @@
         '  </table>' +
         '</div>' +
         (c.rejectReason ? '<div class="alert alert-danger py-2 small"><strong>Reject Reason:</strong> ' + c.rejectReason + '</div>' : '') +
-        '<h6 class="fw-bold">Documents</h6><div class="mb-3">' + (c.documents || []).map(function (d) { return '<span class="badge bg-light text-dark border me-1">' + d + '</span>'; }).join("") + '</div>' +
-        '<h6 class="fw-bold">Decision &amp; Timeline History</h6><ul class="small mb-0">' + (c.comments || []).map(function (m) { return '<li><strong>' + m.actor + '</strong> (' + m.time + '): ' + m.text + '</li>'; }).join("") + '</ul>';
+        '<div class="pk-card p-3 mb-3">' +
+        '  <h6 class="fw-bold mb-2"><i class="bi bi-paperclip text-teal me-1"></i>Uploaded Documents</h6>' +
+        '  <div class="d-flex flex-wrap gap-2">' + ((c.documents && c.documents.length) ? c.documents.map(function (d) {
+          return '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="PK.ui.openDocumentModal(\'Claim Document — ' + d.replace(/'/g, "\\'") + '\',\'<div class=\\\'border p-4 rounded\\\'><h5>' + d.replace(/'/g, "\\'") + '</h5><p class=\\\'text-muted small mb-0\\\'>Claim ' + c.id + ' &bull; Policy ' + c.policyNumber + '</p></div>\')"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>' + d + '</button>';
+        }).join("") : '<span class="small text-muted">No documents attached.</span>') + '</div>' +
+        '</div>' +
+        '<div class="pk-card p-3">' +
+        '  <h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-teal me-1"></i>Decision &amp; Timeline History</h6>' +
+        '  <div class="pk-timeline">' + ((c.comments && c.comments.length) ? c.comments.map(function (m) {
+          return '<div class="pk-timeline-item"><span class="pk-timeline-dot"></span><div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1"><strong class="small">' + m.actor + '</strong><span class="small text-muted">' + m.time + '</span></div><div class="small bg-light border rounded p-2">' + m.text + '</div></div>';
+        }).join("") : '<div class="small text-muted">No timeline entries yet.</div>') + '</div>' +
+        '</div>';
 
       var foot = '<div class="d-flex flex-wrap gap-2">';
-      if (c.status !== "Settled") {
+      if (c.status === "Approved") {
+        foot += '<button class="btn btn-sm btn-pk" onclick="adminSettleClaim(\'' + c.id + '\')"><i class="bi bi-check2-all me-1"></i>Mark Settled</button>';
+        foot += '<button class="btn btn-sm btn-outline-success" onclick="adminReviseClaim(\'' + c.id + '\')"><i class="bi bi-pencil-square me-1"></i>Revise Payout</button>';
+      } else if (c.status !== "Settled" && c.status !== "Rejected") {
         foot += '<button class="btn btn-sm btn-success" onclick="adminReviseClaim(\'' + c.id + '\')"><i class="bi bi-pencil-square me-1"></i>Revise / Approve Payout</button>';
-        if (c.status === "Approved") {
-          foot += '<button class="btn btn-sm btn-pk" onclick="adminSettleClaim(\'' + c.id + '\')"><i class="bi bi-check2-all me-1"></i>Mark Settled</button>';
-        }
-        foot += '<button class="btn btn-sm btn-info text-white" onclick="adminInvestigateClaim(\'' + c.id + '\')"><i class="bi bi-search me-1"></i>Under Investigation</button>';
-        foot += '<button class="btn btn-sm btn-warning" onclick="adminQueryClaim(\'' + c.id + '\')"><i class="bi bi-question-circle me-1"></i>Raise Query</button>';
+        foot += '<button class="btn btn-sm btn-outline-secondary" onclick="adminInvestigateClaim(\'' + c.id + '\')"><i class="bi bi-search me-1"></i>Under Investigation</button>';
+        foot += '<button class="btn btn-sm btn-primary" onclick="adminQueryClaim(\'' + c.id + '\')"><i class="bi bi-question-circle me-1"></i>Raise Query</button>';
         foot += '<button class="btn btn-sm btn-danger" onclick="adminRejectClaim(\'' + c.id + '\')"><i class="bi bi-x-circle me-1"></i>Reject</button>';
       }
       foot += '</div><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>';

@@ -46,6 +46,36 @@
     </div>
   </div>
 
+  <!-- Simulated Payment Gateway Modal -->
+  <div class="modal fade" id="custGwModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header bg-dark text-white">
+          <h6 class="modal-title fw-bold"><i class="bi bi-shield-check me-2"></i>Simulated Payment Gateway</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center">
+          <div class="small text-muted mb-1" id="cgwAppTxt"></div>
+          <div class="fs-3 fw-bold text-teal mb-3" id="cgwAmtTxt"></div>
+          <div class="mb-3 text-start">
+            <label class="form-label small fw-semibold">Payment Method</label>
+            <select class="form-select form-select-sm" id="cgwMethod">
+              <option value="UPI">UPI (Google Pay / PhonePe)</option>
+              <option value="Card">Credit / Debit Card</option>
+              <option value="NetBanking">NetBanking</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-success w-100 mb-2 fw-semibold" onclick="confirmCustGateway(true)">
+            <i class="bi bi-check-circle me-1"></i>Simulate Payment Success
+          </button>
+          <button type="button" class="btn btn-outline-danger w-100" onclick="confirmCustGateway(false)">
+            <i class="bi bi-x-circle me-1"></i>Simulate Payment Failure
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="../assets/js/seed.js"></script>
   <script src="../assets/js/store.js"></script>
@@ -77,7 +107,7 @@
         return (
           '<tr>' +
           '  <td><strong>' + a.id + '</strong>' + (a.policyNumber ? '<div class="small text-success"><code>' + a.policyNumber + '</code></div>' : '') + '</td>' +
-          '  <td class="small">' + pnames + '</td>' +
+          '  <td class="small"><span class="pk-cell-truncate" title="' + pnames.replace(/"/g, "&quot;") + '">' + pnames + '</span></td>' +
           '  <td class="small">' + (ag ? ag.name : a.agentId) + '</td>' +
           '  <td>' + PK.ui.formatINR(a.payableAmount) + '<div>' + PK.ui.statusBadge(a.paymentStatus) + '</div></td>' +
           '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
@@ -85,7 +115,7 @@
           '  <td class="text-end text-nowrap">' +
           '    <button class="btn btn-sm btn-outline-pk me-1" onclick="openTrack(\'' + a.id + '\')">View / Track</button>' +
           (a.status === "Query" ? '<button class="btn btn-sm btn-warning me-1" onclick="openTrack(\'' + a.id + '\')">Respond to Query</button>' : '') +
-          (a.status === "Draft" && link ? '<a href="../policy-link.html?token=' + link.token + '" class="btn btn-sm btn-primary me-1">Resume</a>' : '') +
+          (a.status === "Draft" ? '<button type="button" class="btn btn-sm ' + (a.paymentStatus === "Failed" ? 'btn-danger' : 'btn-pk') + ' me-1" onclick="payDraftDirect(\'' + a.id + '\')"><i class="bi bi-lock-fill me-1"></i>' + (a.paymentStatus === "Failed" ? 'Retry Pay' : 'Pay Now') + ' (' + PK.ui.formatINR(a.payableAmount) + ')</button><button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="removeDraftApp(\'' + a.id + '\')">Remove</button>' : '') +
           '    <button class="btn btn-sm btn-outline-secondary" onclick="downloadPdf(\'' + a.id + '\')"><i class="bi bi-file-earmark-pdf"></i></button>' +
           '  </td>' +
           '</tr>'
@@ -139,6 +169,89 @@
       PK.ui.toast("Reply submitted! Application moved back to Pending review.", "success");
     }
 
+    var custGwModal = new bootstrap.Modal(document.getElementById("custGwModal"));
+    var activePayAppId = null;
+
+    function payDraftDirect(appId) {
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === appId && x.customerId === ctx.session.id; });
+      if (!a || a.status !== "Draft") return;
+      activePayAppId = appId;
+      document.getElementById("cgwAppTxt").textContent = a.id + " • " + a.primaryCategory;
+      document.getElementById("cgwAmtTxt").textContent = PK.ui.formatINR(a.payableAmount);
+      custGwModal.show();
+    }
+
+    function confirmCustGateway(isSuccess) {
+      custGwModal.hide();
+      var db = PK.store.loadDB();
+      var a = db.applications.find(function (x) { return x.id === activePayAppId && x.customerId === ctx.session.id; });
+      if (!a || a.status !== "Draft") return;
+
+      var method = document.getElementById("cgwMethod").value || "UPI";
+      var payId = PK.store.nextId(db, "paymentCounter", "PAY");
+      a.timeline = a.timeline || [];
+
+      if (!isSuccess) {
+        db.payments.unshift({
+          id: payId,
+          type: "Policy Premium",
+          applicationId: a.id,
+          customerId: ctx.session.id,
+          agentId: a.agentId,
+          amount: a.payableAmount,
+          baseAmount: a.premiumTotal,
+          taxAmount: a.gstAmount,
+          method: method,
+          gatewayTxnId: "RZP-FAIL-" + Date.now().toString().slice(-5),
+          receiptNo: "FAIL-2026-" + payId.split("-")[1],
+          status: "Failed",
+          date: PK.store.todayStr()
+        });
+        a.paymentStatus = "Failed";
+        a.updatedAt = PK.store.nowStr();
+        a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name, event: "Payment attempt " + PK.ui.formatINR(a.payableAmount) + " failed (" + payId + " • " + method + ")." });
+        PK.store.addLog(db, ctx.session.name, "Payment attempt " + payId + " failed for " + a.id);
+        PK.store.saveDB(db);
+        render();
+        PK.ui.toast("Payment failed for " + a.id + ". Recorded in Payments & Timeline — you can retry.", "danger");
+        return;
+      }
+
+      db.payments.unshift({
+        id: payId,
+        type: "Policy Premium",
+        applicationId: a.id,
+        customerId: ctx.session.id,
+        agentId: a.agentId,
+        amount: a.payableAmount,
+        baseAmount: a.premiumTotal,
+        taxAmount: a.gstAmount,
+        method: method,
+        gatewayTxnId: "RZP-TXN-" + Date.now().toString().slice(-6),
+        receiptNo: "RCPT-2026-" + payId.split("-")[1],
+        status: "Success",
+        date: PK.store.todayStr()
+      });
+      a.paymentStatus = "Success";
+      a.paymentId = payId;
+      a.status = "Pending";
+      a.updatedAt = PK.store.nowStr();
+      a.timeline.push({ time: PK.store.nowStr(), actor: ctx.session.name, event: "Paid " + PK.ui.formatINR(a.payableAmount) + " via " + method + " (" + payId + "). Sent for agent review." });
+      PK.store.addLog(db, ctx.session.name, "Paid Draft application " + a.id + " (" + PK.ui.formatINR(a.payableAmount) + ")");
+      PK.store.saveDB(db);
+      render();
+      PK.ui.toast("Payment succeeded! Application " + a.id + " is now Pending agent review.", "success");
+    }
+
+    function removeDraftApp(appId) {
+      var db = PK.store.loadDB();
+      db.applications = db.applications.filter(function (a) { return !(a.id === appId && a.customerId === ctx.session.id && a.status === "Draft"); });
+      PK.store.saveDB(db);
+      render();
+      PK.ui.toast("Draft application removed.", "info");
+    }
+
     function downloadPdf(appId) {
       var db = PK.store.loadDB();
       var a = db.applications.find(function (x) { return x.id === appId; });
@@ -150,6 +263,7 @@
       render();
       var p = new URLSearchParams(window.location.search);
       if (p.get("track") || p.get("reply")) openTrack(p.get("track") || p.get("reply"));
+      if (p.get("pay")) payDraftDirect(p.get("pay"));
     }
   </script>
 </body>

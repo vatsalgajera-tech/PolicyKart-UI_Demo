@@ -78,7 +78,7 @@
           '<tr>' +
           '  <td><strong>' + a.id + '</strong>' + (a.policyNumber ? '<div class="small text-success"><code>' + a.policyNumber + '</code></div>' : '') + '</td>' +
           '  <td>' + (c ? c.name : a.customerId) + '<div class="small text-muted">' + (c ? c.mobile : "") + '</div></td>' +
-          '  <td class="small">' + pnames + '</td>' +
+          '  <td class="small"><span class="pk-cell-truncate" title="' + pnames.replace(/"/g, "&quot;") + '">' + pnames + '</span></td>' +
           '  <td>' + PK.ui.formatINR(a.payableAmount) + '<div>' + PK.ui.statusBadge(a.paymentStatus) + '</div></td>' +
           '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
           '  <td class="small text-muted">' + a.submittedAt + '</td>' +
@@ -121,7 +121,7 @@
       var foot = '<div>';
       if (a.status === "Pending" || a.status === "Query") {
         foot += '<button class="btn btn-success me-2" onclick="approveApp(\'' + a.id + '\')"><i class="bi bi-check-circle me-1"></i>Approve &amp; Issue Policy</button>';
-        foot += '<button class="btn btn-warning me-2" onclick="raiseQuery(\'' + a.id + '\')"><i class="bi bi-chat-left-text me-1"></i>Raise Query</button>';
+        foot += '<button class="btn btn-primary me-2" onclick="raiseQuery(\'' + a.id + '\')"><i class="bi bi-chat-left-text me-1"></i>Raise Query</button>';
         foot += '<button class="btn btn-danger me-2" onclick="rejectApp(\'' + a.id + '\')"><i class="bi bi-x-circle me-1"></i>Reject</button>';
       }
       foot += '</div><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>';

@@ -181,7 +181,8 @@ window.PK = window.PK || {};
         '  <div class="pk-nav-section">Workspace</div>' + navHtml +
         '</div>' +
         '<div class="p-3 border-top">' +
-        '  <button class="btn btn-sm btn-outline-danger w-100" onclick="PK.ui.logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>' +
+        '  <button class="btn btn-sm btn-outline-danger w-100 mb-2" onclick="PK.ui.logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>' +
+        '  <button type="button" class="btn btn-sm btn-outline-pk w-100" onclick="PK.ui.exportSeedJS()" title="Download current localStorage data as seed.js"><i class="bi bi-download me-1"></i>Save as seed.js</button>' +
         '</div>';
 
       if (!document.getElementById("pkSidebarBackdrop")) {
@@ -334,6 +335,21 @@ window.PK = window.PK || {};
     });
   }
 
+  function exportSeedJS() {
+    var db = window.PK.store.loadDB();
+    var content = "window.PK = window.PK || {};\n\nwindow.PK.seed = function () {\n  return " + JSON.stringify(db, null, 2) + ";\n};\n";
+    var blob = new Blob([content], { type: "application/javascript;charset=utf-8;" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "seed.js";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast("Downloaded seed.js! Replace website/assets/js/seed.js with this file before zipping.", "success");
+  }
+
   function resetDemo() {
     pkConfirm("Restore all portal records (agents, customers, policies, applications, claims) to initial defaults?", "Restore Default Records", "warning", "Restore").then(function (ok) {
       if (ok) {
@@ -349,61 +365,76 @@ window.PK = window.PK || {};
     comp = comp || {};
     var e = p.eligibility || {};
     var tid = "pkPolPrev_" + (opts.uid || p.id || "0");
-    var fmtList = function (txt) {
-      if (!txt) return "<p class='small text-muted'>—</p>";
-      var parts = String(txt).split(/;\s*/).filter(Boolean);
-      return parts.length > 1
-        ? '<ul class="small mb-2 ps-3">' + parts.map(function (s) { return '<li class="mb-1">' + s + '</li>'; }).join("") + '</ul>'
-        : '<p class="small">' + txt + '</p>';
+    var fmtList = function (txt, iconCls) {
+      if (!txt) return "<p class='small text-muted mb-0'>—</p>";
+      var parts = String(txt)
+        .split(/\s*;\s*/)
+        .map(function (s) { return s.replace(/^\d+\.\s*/, "").replace(/\.$/, "").trim(); })
+        .filter(Boolean);
+      var ic = iconCls || "bi-check-circle-fill text-success";
+      return '<ul class="list-unstyled small mb-0">' + parts.map(function (s) {
+        return '<li class="d-flex align-items-start gap-2 mb-2"><i class="bi ' + ic + ' mt-1 flex-shrink-0"></i><span>' + s + '</span></li>';
+      }).join("") + '</ul>';
     };
     var commBadge = opts.showCommission
-      ? '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">' + p.commissionRate + '% Comm.</span>'
+      ? '<span class="badge bg-light text-dark border ms-1">' + p.commissionRate + '% Comm.</span>'
       : '';
     return (
-      '<div class="pk-card p-3 mb-3 bg-light border">' +
-      '  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">' +
+      '<div class="pk-card p-3 p-md-4 mb-3 bg-teal-subtle border">' +
+      '  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">' +
       '    <div>' +
-      '      <span class="badge bg-teal-subtle text-teal border me-1">' + p.category + '</span>' +
-      '      <span class="badge bg-white text-dark border">UIN: ' + (p.uin || "IRDAI-REG-" + p.id) + '</span>' +
-      '      <span class="badge bg-white text-dark border ms-1">' + (p.coverType || "Individual") + '</span>' +
+      '      <div class="d-flex flex-wrap gap-1 mb-2">' +
+      '        <span class="badge bg-white text-teal border">' + p.category + '</span>' +
+      '        <span class="badge bg-white text-dark border">UIN: ' + (p.uin || "IRDAI-REG-" + p.id) + '</span>' +
+      '        <span class="badge bg-white text-dark border">' + (p.coverType || "Individual") + '</span>' +
       commBadge +
-      '      <h5 class="fw-bold mt-2 mb-0">' + p.planName + '</h5>' +
-      '      <div class="small text-muted">' + (comp.name || p.companyId) + ' &bull; Claim Settlement Ratio: <strong>' + (comp.csr || "98.5%") + '</strong></div>' +
+      '      </div>' +
+      '      <h5 class="fw-bold text-dark mb-1">' + p.planName + '</h5>' +
+      '      <div class="small text-muted">' + (comp.name || p.companyId) + ' &bull; Claim Settlement Ratio: <strong class="text-success">' + (comp.csr || "98.5%") + '</strong></div>' +
       '    </div>' +
-      '    <div class="text-end"><div class="small text-muted">Sum Insured</div><div class="fw-bold text-teal fs-5">' + formatINR(p.sumInsured) + '</div></div>' +
+      '    <div class="bg-white border rounded-3 px-3 py-2 text-end shadow-sm">' +
+      '      <div class="small text-muted">Sum Insured</div>' +
+      '      <div class="fw-bold text-teal fs-5">' + formatINR(p.sumInsured) + '</div>' +
+      '    </div>' +
       '  </div>' +
-      '  <div class="row g-2 small mt-2 pt-2 border-top">' +
-      '    <div class="col-6 col-md-3"><strong>Premium:</strong> ' + formatINR(p.premium) + '/yr</div>' +
-      '    <div class="col-6 col-md-3"><strong>Term:</strong> ' + p.term + '</div>' +
-      '    <div class="col-6 col-md-3"><strong>Frequency:</strong> ' + (p.paymentFrequency || "Yearly") + '</div>' +
-      '    <div class="col-6 col-md-3"><strong>Free-Look:</strong> ' + (p.freeLookPeriod || "15 Days") + '</div>' +
+      '  <div class="row g-2 small">' +
+      '    <div class="col-6 col-md-3"><div class="bg-white border rounded p-2"><div class="text-muted" style="font-size:0.72rem;">Premium</div><div class="fw-bold text-dark">' + formatINR(p.premium) + '/yr</div></div></div>' +
+      '    <div class="col-6 col-md-3"><div class="bg-white border rounded p-2"><div class="text-muted" style="font-size:0.72rem;">Policy Term</div><div class="fw-bold text-dark">' + p.term + '</div></div></div>' +
+      '    <div class="col-6 col-md-3"><div class="bg-white border rounded p-2"><div class="text-muted" style="font-size:0.72rem;">Frequency</div><div class="fw-bold text-dark">' + (p.paymentFrequency || "Yearly") + '</div></div></div>' +
+      '    <div class="col-6 col-md-3"><div class="bg-white border rounded p-2"><div class="text-muted" style="font-size:0.72rem;">Free-Look</div><div class="fw-bold text-dark">' + (p.freeLookPeriod || "15 Days") + '</div></div></div>' +
       '  </div>' +
       '</div>' +
-      '<ul class="nav nav-tabs small mb-3" role="tablist">' +
-      '  <li class="nav-item"><button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#' + tid + '_ov" type="button">Overview &amp; Before You Buy</button></li>' +
-      '  <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#' + tid + '_ben" type="button">Benefits</button></li>' +
-      '  <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#' + tid + '_el" type="button">Eligibility</button></li>' +
-      '  <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#' + tid + '_ex" type="button">Exclusions</button></li>' +
-      '  <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#' + tid + '_cl" type="button">Claims &amp; Disclosures</button></li>' +
+      '<ul class="nav nav-pills small gap-1 mb-3" role="tablist">' +
+      '  <li class="nav-item"><button class="nav-link active fw-semibold py-1 px-3" data-bs-toggle="tab" data-bs-target="#' + tid + '_ov" type="button"><i class="bi bi-info-circle me-1"></i>Overview</button></li>' +
+      '  <li class="nav-item"><button class="nav-link fw-semibold py-1 px-3" data-bs-toggle="tab" data-bs-target="#' + tid + '_ben" type="button"><i class="bi bi-check2-circle me-1"></i>Benefits</button></li>' +
+      '  <li class="nav-item"><button class="nav-link fw-semibold py-1 px-3" data-bs-toggle="tab" data-bs-target="#' + tid + '_el" type="button"><i class="bi bi-person-check me-1"></i>Eligibility</button></li>' +
+      '  <li class="nav-item"><button class="nav-link fw-semibold py-1 px-3" data-bs-toggle="tab" data-bs-target="#' + tid + '_ex" type="button"><i class="bi bi-exclamation-circle me-1"></i>Exclusions</button></li>' +
+      '  <li class="nav-item"><button class="nav-link fw-semibold py-1 px-3" data-bs-toggle="tab" data-bs-target="#' + tid + '_cl" type="button"><i class="bi bi-file-earmark-medical me-1"></i>Claims</button></li>' +
       '</ul>' +
       '<div class="tab-content small">' +
       '  <div class="tab-pane fade show active" id="' + tid + '_ov">' +
-      '    <p>' + (p.summary || p.benefits) + '</p>' +
-      '    <div class="p-3 rounded bg-warning-subtle border border-warning-subtle">' +
-      '      <div class="fw-bold mb-1"><i class="bi bi-check2-square me-1"></i>Before You Buy Checklist:</div>' +
+      '    <div class="pk-card p-3 mb-3"><h6 class="fw-bold mb-2">Plan Highlights</h6>' + fmtList(p.summary || p.benefits, "bi-check-circle-fill text-success") + '</div>' +
+      '    <div class="pk-card p-3 bg-light">' +
+      '      <div class="fw-bold text-teal mb-2"><i class="bi bi-check2-square me-1"></i>Before You Buy Checklist</div>' +
       '      <ol class="mb-0 ps-3">' +
-      '        <li><strong>Who can buy:</strong> Age ' + (e.minAge || 18) + '–' + (e.maxAge || 65) + ' yrs, Min Income ' + formatINR(e.minIncome || 0) + '</li>' +
-      '        <li><strong>What is covered:</strong> ' + formatINR(p.sumInsured) + ' (' + (p.coverType || "Individual") + ')</li>' +
-      '        <li><strong>What is not covered:</strong> See Exclusions tab &amp; waiting periods</li>' +
-      '        <li><strong>How much &amp; how long:</strong> ' + formatINR(p.premium) + ' (' + (p.paymentFrequency || "Yearly") + ') + ' + (p.gstPercent || 18) + '% GST</li>' +
+      '        <li class="mb-1"><strong>Who can buy:</strong> Age ' + (e.minAge || 18) + '–' + (e.maxAge || 65) + ' yrs, Min Income ' + formatINR(e.minIncome || 0) + '</li>' +
+      '        <li class="mb-1"><strong>What is covered:</strong> ' + formatINR(p.sumInsured) + ' (' + (p.coverType || "Individual") + ')</li>' +
+      '        <li class="mb-1"><strong>What is not covered:</strong> See Exclusions tab &amp; waiting periods</li>' +
+      '        <li class="mb-1"><strong>How much &amp; how long:</strong> ' + formatINR(p.premium) + ' (' + (p.paymentFrequency || "Yearly") + ') + ' + (p.gstPercent || 18) + '% GST</li>' +
       '        <li><strong>Free-look period:</strong> ' + (p.freeLookPeriod || "15 Days") + ' to cancel after buying</li>' +
       '      </ol>' +
       '    </div>' +
       '  </div>' +
-      '  <div class="tab-pane fade" id="' + tid + '_ben"><h6 class="fw-bold">Included Benefits</h6>' + fmtList(p.benefits) + '<h6 class="fw-bold mt-3">Terms &amp; Conditions</h6><p>' + p.terms + '</p></div>' +
-      '  <div class="tab-pane fade" id="' + tid + '_el"><p><strong>Entry Age:</strong> ' + (e.minAge || 18) + '–' + (e.maxAge || 65) + ' years</p><p><strong>Min Annual Income:</strong> ' + formatINR(e.minIncome || 0) + '</p><p><strong>Smoker Allowed:</strong> ' + (e.smokerAllowed !== false ? "Yes" : "No") + ' | <strong>Pre-Existing Diseases:</strong> ' + (e.preExistingAllowed !== false ? "Covered as per waiting period" : "Excluded") + '</p>' + (e.maxVehicleAge ? '<p><strong>Vehicle Eligibility:</strong> ' + (e.vehicleTypes || ["Private Car"]).join(", ") + ' (Max Age: ' + e.maxVehicleAge + ' years)</p>' : '') + '</div>' +
-      '  <div class="tab-pane fade" id="' + tid + '_ex"><h6 class="fw-bold">Exclusions &amp; Waiting Periods</h6>' + fmtList(p.exclusions) + '<p><strong>Co-Pay / Sub-Limits:</strong> ' + (p.copay || "As per policy schedule") + '</p></div>' +
-      '  <div class="tab-pane fade" id="' + tid + '_cl"><h6 class="fw-bold">Claim Process &amp; Timeline</h6><p>' + (p.claimProcess || "Intimate insurer/agent within 24–48 hours with policy number &amp; supporting documents.") + '</p><p><strong>Brochure:</strong> ' + (p.brochure || "Policy_Brochure.pdf") + '</p><div class="alert alert-secondary py-2 mb-0"><strong>IRDAI Disclosure:</strong> Insurance is the subject matter of solicitation. Non-guaranteed returns (if any) are illustrative only. Terms &amp; conditions apply.</div></div>' +
+      '  <div class="tab-pane fade" id="' + tid + '_ben"><div class="pk-card p-3 mb-3"><h6 class="fw-bold mb-2 text-success">Included Benefits</h6>' + fmtList(p.benefits, "bi-check-circle-fill text-success") + '</div><div class="pk-card p-3 bg-light"><h6 class="fw-bold mb-2">Terms &amp; Conditions</h6>' + fmtList(p.terms, "bi-dot text-teal") + '</div></div>' +
+      '  <div class="tab-pane fade" id="' + tid + '_el"><div class="row g-2">' +
+      '    <div class="col-6"><div class="pk-card p-3"><div class="text-muted">Entry Age</div><div class="fw-bold fs-6">' + (e.minAge || 18) + '–' + (e.maxAge || 65) + ' years</div></div></div>' +
+      '    <div class="col-6"><div class="pk-card p-3"><div class="text-muted">Min Annual Income</div><div class="fw-bold fs-6">' + formatINR(e.minIncome || 0) + '</div></div></div>' +
+      '    <div class="col-6"><div class="pk-card p-3"><div class="text-muted">Smoker Allowed</div><div class="fw-bold">' + (e.smokerAllowed !== false ? "Yes" : "No") + '</div></div></div>' +
+      '    <div class="col-6"><div class="pk-card p-3"><div class="text-muted">Pre-Existing Diseases</div><div class="fw-bold">' + (e.preExistingAllowed !== false ? "Covered (with waiting period)" : "Excluded") + '</div></div></div>' +
+      (e.maxVehicleAge ? '<div class="col-12"><div class="pk-card p-3"><div class="text-muted">Vehicle Eligibility</div><div class="fw-bold">' + (e.vehicleTypes || ["Private Car"]).join(", ") + ' (Max Age: ' + e.maxVehicleAge + ' years)</div></div></div>' : '') +
+      '  </div></div>' +
+      '  <div class="tab-pane fade" id="' + tid + '_ex"><div class="pk-card p-3 mb-3"><h6 class="fw-bold mb-2 text-danger">Exclusions &amp; Waiting Periods</h6>' + fmtList(p.exclusions, "bi-x-circle-fill text-danger") + '</div><div class="pk-card p-3 bg-light"><strong>Co-Pay / Sub-Limits:</strong> ' + (p.copay || "As per policy schedule") + '</div></div>' +
+      '  <div class="tab-pane fade" id="' + tid + '_cl"><div class="pk-card p-3 mb-3"><h6 class="fw-bold mb-2">Claim Process &amp; Timeline</h6>' + fmtList(p.claimProcess || "Intimate insurer/agent within 24–48 hours with policy number & supporting documents.", "bi-arrow-right-circle-fill text-teal") + '<div class="mt-2 pt-2 border-top"><strong>Brochure:</strong> <code>' + (p.brochure || "Policy_Brochure.pdf") + '</code></div></div><div class="alert alert-secondary py-2 mb-0"><strong>IRDAI Disclosure:</strong> Insurance is the subject matter of solicitation. Non-guaranteed returns (if any) are illustrative only. Terms &amp; conditions apply.</div></div>' +
       '</div>'
     );
   }
@@ -421,6 +452,7 @@ window.PK = window.PK || {};
     logout: logout,
     initShell: initShell,
     refreshTopbar: renderTopbar,
+    exportSeedJS: exportSeedJS,
     resetDemo: resetDemo
   };
 })();

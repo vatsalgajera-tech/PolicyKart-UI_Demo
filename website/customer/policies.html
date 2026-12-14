@@ -19,9 +19,6 @@
             <li class="nav-item"><button class="nav-link active" onclick="setTab('Active', this)">Active Policies</button></li>
             <li class="nav-item"><button class="nav-link" onclick="setTab('Recommended', this)">Recommended by Agents</button></li>
           </ul>
-          <button class="btn btn-sm btn-outline-pk d-none" id="custCompareBtn" onclick="openCompareRecommended()">
-            <i class="bi bi-layout-split me-1"></i>Compare All Recommended
-          </button>
         </div>
         <div class="row g-3" id="polGrid"></div>
       </main>
@@ -58,7 +55,6 @@
       var db = PK.store.loadDB();
       var cid = ctx.session.id;
       var grid = document.getElementById("polGrid");
-      document.getElementById("custCompareBtn").classList.toggle("d-none", activeTab !== "Recommended");
 
       if (activeTab === "Recommended") {
         var todayRec = PK.store.todayStr();
@@ -83,16 +79,12 @@
             ? '<span class="badge bg-secondary-subtle text-secondary border">Expired</span>'
             : '<span class="badge bg-info-subtle text-info-emphasis">Recommended Offer</span>';
 
-          var actionBtn = isUsed
-            ? '<button type="button" class="btn btn-outline-secondary w-100" disabled><i class="bi bi-check2-circle me-1"></i>Already Applied &amp; Paid (Link Closed)</button>'
-            : (isRevoked || isExpired)
-            ? '<button type="button" class="btn btn-outline-secondary w-100" disabled><i class="bi bi-lock me-1"></i>Link ' + (isRevoked ? 'Revoked' : 'Expired') + '</button>'
-            : '<a href="../policy-link.html?token=' + l.token + '" class="btn btn-pk w-100"><i class="bi bi-box-arrow-up-right me-1"></i>Open Personalized Link &amp; Apply</a>';
+          var actionBtn = '<button type="button" class="btn btn-outline-pk w-100" onclick="viewRecommendedOffer(\'' + l.token + '\')"><i class="bi bi-eye me-1"></i>View Details</button>';
 
           return (
             '<div class="col-md-6"><div class="pk-card p-4 h-100 d-flex flex-column justify-content-between">' +
             '  <div><div class="d-flex justify-content-between mb-2">' + statusPill + '<small class="text-muted">Ref: <code>' + l.token + '</code> &bull; Expires ' + l.expiresAt + '</small></div>' +
-            '  <h6 class="fw-bold">' + pols + '</h6>' +
+            '  <h6 class="fw-bold pk-truncate-mobile" title="' + pols + '">' + pols + '</h6>' +
             '  <p class="small text-muted">Recommended by Agent: <strong>' + (ag ? ag.name : l.agentId) + '</strong></p>' +
             '  <p class="small">' + l.message + '</p></div>' +
             actionBtn +
@@ -148,6 +140,60 @@
       }).join("") : '<div class="col-12"><div class="pk-card p-4 text-center text-muted">No ' + activeTab.toLowerCase() + ' policies.</div></div>';
     }
 
+    function viewRecommendedOffer(token) {
+      var db = PK.store.loadDB();
+      var l = db.links.find(function (x) { return x.token === token; });
+      if (!l) return;
+      var ag = PK.store.getAgent(db, l.agentId);
+      var pols = (l.policyIds || []).map(function (pid) { return PK.store.getPolicy(db, pid); }).filter(Boolean);
+      var fmtPoints = function (txt) {
+        if (!txt) return "—";
+        var parts = String(txt).split(/\s*;\s*/).map(function (s) { return s.replace(/^\d+\.\s*/, "").replace(/\.$/, "").trim(); }).filter(Boolean);
+        return '<ul class="list-unstyled small mb-0">' + parts.map(function (s) {
+          return '<li class="d-flex align-items-start gap-2 mb-1"><i class="bi bi-check-circle-fill text-success mt-1 flex-shrink-0"></i><span>' + s + '</span></li>';
+        }).join("") + '</ul>';
+      };
+
+      document.getElementById("pdTitle").innerHTML = '<i class="bi bi-stars text-teal me-2"></i>Recommended Offer Details';
+      document.getElementById("pdBody").innerHTML =
+        '<div class="pk-card p-3 mb-3 bg-teal-subtle border">' +
+        '  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">' +
+        '    <div>' +
+        '      <div class="small text-muted">Recommended By</div>' +
+        '      <h5 class="fw-bold mb-0">' + (ag ? ag.name : l.agentId) + '</h5>' +
+        '      <div class="small text-muted">' + (ag && ag.agencyName ? ag.agencyName + ' &bull; ' : '') + (ag ? ag.email : '') + '</div>' +
+        '    </div>' +
+        '    <div class="text-end small">' +
+        '      <div>Ref: <code>' + l.token + '</code></div>' +
+        '      <div class="text-muted">Expires: <strong>' + l.expiresAt + '</strong></div>' +
+        '    </div>' +
+        '  </div>' +
+        (l.message ? '<div class="bg-white border rounded p-2 small text-dark mt-2"><i class="bi bi-chat-quote text-teal me-1"></i>' + l.message + '</div>' : '') +
+        '</div>' +
+        '<h6 class="fw-bold mb-2">Recommended Policies (' + pols.length + ')</h6>' +
+        '<div class="row g-3">' + pols.map(function (p) {
+          var comp = PK.store.getCompany(db, p.companyId);
+          return (
+            '<div class="col-12"><div class="pk-card p-3 border">' +
+            '  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">' +
+            '    <div>' +
+            '      <span class="badge bg-teal-subtle text-teal border me-1">' + p.category + '</span>' +
+            '      <span class="badge bg-light text-dark border">' + (comp ? comp.shortCode : p.companyId) + '</span>' +
+            '      <h6 class="fw-bold mt-2 mb-0">' + p.planName + '</h6>' +
+            '      <div class="small text-muted">' + (comp ? comp.name : '') + ' &bull; Term: ' + p.term + '</div>' +
+            '    </div>' +
+            '    <div class="text-end">' +
+            '      <div class="small text-muted">Sum Insured: <strong>' + PK.ui.formatINR(p.sumInsured) + '</strong></div>' +
+            '      <div class="fw-bold text-teal">' + PK.ui.formatINR(p.premium) + '/yr</div>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="border-top pt-2 mt-2"><div class="small fw-semibold mb-1">Key Benefits</div>' + fmtPoints(p.benefits) + '</div>' +
+            '</div></div>'
+          );
+        }).join("") + '</div>';
+      modal.show();
+    }
+
     function viewDetail(appId, polId) {
       var db = PK.store.loadDB();
       var a = db.applications.find(function (x) { return x.id === appId; });
@@ -183,6 +229,22 @@
       );
     }
 
+    var selectedCompareCats = [];
+
+    function toggleCompareCat(btn) {
+      var cat = btn.getAttribute("data-cat");
+      var idx = selectedCompareCats.indexOf(cat);
+      if (idx === -1) {
+        selectedCompareCats.push(cat);
+        btn.classList.remove("btn-outline-secondary");
+        btn.classList.add("btn-pk");
+      } else {
+        selectedCompareCats.splice(idx, 1);
+        btn.classList.remove("btn-pk");
+        btn.classList.add("btn-outline-secondary");
+      }
+    }
+
     function openCompareRecommended() {
       var db = PK.store.loadDB();
       var cid = ctx.session.id;
@@ -195,27 +257,62 @@
         });
       });
       var policies = Object.keys(polMap).map(function (k) { return polMap[k]; });
-      if (!policies.length) { PK.ui.toast("No recommended policies to compare.", "info"); return; }
+      if (selectedCompareCats.length > 0) {
+        policies = policies.filter(function (p) { return selectedCompareCats.indexOf(p.category) !== -1; });
+      }
+      if (!policies.length) {
+        PK.ui.toast(selectedCompareCats.length ? "No recommended policies found for: " + selectedCompareCats.join(", ") : "No recommended policies to compare.", "info");
+        return;
+      }
 
+      var filterLabel = selectedCompareCats.length ? selectedCompareCats.join(" + ") : "All Categories";
       var ths = policies.map(function (p) {
         var comp = PK.store.getCompany(db, p.companyId);
-        return '<th style="min-width:200px;"><div class="fw-bold">' + p.planName + '</div><div class="small text-muted fw-normal">' + (comp ? comp.name : "") + '</div></th>';
+        return (
+          '<th class="p-3 bg-teal-subtle border-bottom-0" style="min-width:210px;">' +
+          '  <div class="d-flex justify-content-between align-items-center mb-1">' +
+          '    <span class="badge bg-white text-dark border">' + (comp ? comp.shortCode : "") + '</span>' +
+          '    <span class="badge bg-success-subtle text-success border">' + p.category + '</span>' +
+          '  </div>' +
+          '  <div class="fw-bold text-dark fs-6">' + p.planName + '</div>' +
+          '  <div class="small text-muted fw-normal">' + (comp ? comp.name : "") + '</div>' +
+          '</th>'
+        );
       }).join("");
-      var row = function (label, fn) {
-        return '<tr><td class="fw-semibold bg-light text-nowrap">' + label + '</td>' + policies.map(function (p) { return '<td class="small">' + fn(p) + '</td>'; }).join("") + '</tr>';
+
+      var row = function (label, icon, fn) {
+        return (
+          '<tr>' +
+          '  <td class="fw-semibold bg-light text-nowrap px-3 py-2"><i class="bi ' + icon + ' text-teal me-2"></i>' + label + '</td>' +
+          policies.map(function (p) { return '<td class="small px-3 py-2">' + fn(p) + '</td>'; }).join("") +
+          '</tr>'
+        );
       };
-      document.getElementById("pdTitle").textContent = "Compare Recommended Policies Side-by-Side";
+
+      var fmtPoints = function (txt) {
+        if (!txt) return "—";
+        var parts = String(txt)
+          .split(/\s*;\s*/)
+          .map(function (s) { return s.replace(/^\d+\.\s*/, "").replace(/\.$/, "").trim(); })
+          .filter(Boolean);
+        return '<ul class="list-unstyled mb-0">' + parts.map(function (s) { return '<li class="mb-1"><i class="bi bi-dot text-teal"></i>' + s + '</li>'; }).join("") + '</ul>';
+      };
+
+      document.getElementById("pdTitle").innerHTML = '<i class="bi bi-layout-split text-teal me-2"></i>Compare Recommended Policies <span class="badge bg-light text-dark border ms-2 fw-normal">' + filterLabel + '</span>';
       document.getElementById("pdBody").innerHTML =
-        '<div class="table-responsive"><table class="table table-bordered align-middle mb-0">' +
-        '<thead><tr><th class="bg-light">Feature</th>' + ths + '</tr></thead><tbody>' +
-        row("Category", function (p) { return '<span class="badge bg-success-subtle text-success">' + p.category + '</span>'; }) +
-        row("Sum Insured", function (p) { return '<strong>' + PK.ui.formatINR(p.sumInsured) + '</strong>'; }) +
-        row("Annual Premium", function (p) { return '<strong class="text-teal">' + PK.ui.formatINR(p.premium) + '</strong>'; }) +
-        row("Monthly Equivalent", function (p) { return PK.ui.formatINR(PK.store.getInstallmentPremium(p.premium, "Monthly")) + ' / mo'; }) +
-        row("Term", function (p) { return p.term; }) +
-        row("Benefits", function (p) { return p.benefits; }) +
-        row("Exclusions", function (p) { return p.exclusions; }) +
-        '</tbody></table></div>';
+        '<div class="table-responsive rounded-3 border">' +
+        '  <table class="table table-hover table-bordered align-middle mb-0">' +
+        '    <thead><tr><th class="bg-light px-3 py-3 text-uppercase small text-muted" style="min-width:165px;">Feature</th>' + ths + '</tr></thead>' +
+        '    <tbody>' +
+        row("Sum Insured", "bi-shield-check", function (p) { return '<span class="fs-6 fw-bold text-dark">' + PK.ui.formatINR(p.sumInsured) + '</span>'; }) +
+        row("Annual Premium", "bi-currency-rupee", function (p) { return '<span class="fs-6 fw-bold text-teal">' + PK.ui.formatINR(p.premium) + '</span> <span class="text-muted">/ yr</span>'; }) +
+        row("Monthly Equivalent", "bi-calendar3", function (p) { return '<span class="fw-semibold">' + PK.ui.formatINR(PK.store.getInstallmentPremium(p.premium, "Monthly")) + '</span> <span class="text-muted">/ mo</span>'; }) +
+        row("Policy Term", "bi-hourglass-split", function (p) { return '<span class="badge bg-light text-dark border">' + p.term + '</span>'; }) +
+        row("Key Benefits", "bi-check2-circle", function (p) { return '<div class="text-success-emphasis">' + fmtPoints(p.benefits) + '</div>'; }) +
+        row("Exclusions", "bi-exclamation-circle", function (p) { return '<div class="text-muted">' + fmtPoints(p.exclusions) + '</div>'; }) +
+        '    </tbody>' +
+        '  </table>' +
+        '</div>';
       modal.show();
     }
 

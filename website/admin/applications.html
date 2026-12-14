@@ -103,7 +103,7 @@
           '  <td><strong>' + a.id + '</strong>' + (a.policyNumber ? '<div class="small text-success">' + a.policyNumber + '</div>' : '') + '</td>' +
           '  <td>' + (c ? c.name : a.customerId) + '</td>' +
           '  <td class="small">' + (ag ? ag.name : a.agentId) + '</td>' +
-          '  <td class="small">' + polNames + '</td>' +
+          '  <td class="small"><span class="pk-cell-truncate" title="' + polNames.replace(/"/g, "&quot;") + '">' + polNames + '</span></td>' +
           '  <td class="fw-semibold">' + PK.ui.formatINR(a.payableAmount) + '</td>' +
           '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
           '  <td class="small text-muted">' + a.submittedAt + '</td>' +

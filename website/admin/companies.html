@@ -490,13 +490,81 @@
     function viewCompany(id) {
       var db = PK.store.loadDB();
       var c = PK.store.getCompany(db, id);
+      if (!c) return;
       var pols = db.policies.filter(function (p) { return p.companyId === id; });
       var ags = db.agents.filter(function (a) { return a.companies.some(function (ac) { return ac.companyId === id && ac.status === "Approved"; }); });
+
       document.getElementById("cvTitle").textContent = c.name + " (" + c.shortCode + ")";
+
+      var polRows = pols.length ? pols.map(function (p) {
+        return (
+          '<tr>' +
+          '  <td><div class="fw-semibold">' + p.planName + '</div><div class="small text-muted">' + p.term + '</div></td>' +
+          '  <td><span class="badge bg-light text-dark border">' + p.category + '</span></td>' +
+          '  <td class="small">' + PK.ui.formatINR(p.sumInsured) + '</td>' +
+          '  <td class="small fw-semibold">' + PK.ui.formatINR(p.premium) + '</td>' +
+          '  <td class="small">' + p.commissionRate + '%</td>' +
+          '  <td>' + PK.ui.statusBadge(p.status) + '</td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="6" class="text-center text-muted py-3">No policies configured for this company yet.</td></tr>';
+
+      var agRows = ags.length ? ags.map(function (a) {
+        var ac = a.companies.find(function (x) { return x.companyId === id && x.status === "Approved"; }) || {};
+        return (
+          '<tr>' +
+          '  <td><div class="fw-semibold">' + a.name + '</div><div class="small text-muted">' + (a.agencyName || "Individual Advisor") + '</div></td>' +
+          '  <td><code>' + (ac.agentCode || "—") + '</code></td>' +
+          '  <td class="small">' + a.email + '<br><span class="text-muted">' + a.mobile + '</span></td>' +
+          '  <td>' + PK.ui.statusBadge(a.status) + '</td>' +
+          '</tr>'
+        );
+      }).join("") : '<tr><td colspan="4" class="text-center text-muted py-3">No approved agents yet.</td></tr>';
+
       document.getElementById("cvBody").innerHTML =
-        '<p class="small text-muted">Types: ' + c.types.join(", ") + ' &bull; Contact: ' + c.contactEmail + ' | ' + c.contactPhone + '</p>' +
-        '<h6 class="fw-bold">Policies (' + pols.length + ')</h6><ul class="small">' + pols.map(function (p) { return '<li><strong>' + p.planName + '</strong> (' + p.category + ') — Premium ' + PK.ui.formatINR(p.premium) + '</li>'; }).join("") + '</ul>' +
-        '<h6 class="fw-bold">Approved Agents (' + ags.length + ')</h6><ul class="small">' + (ags.length ? ags.map(function (a) { return '<li>' + a.name + ' (' + a.email + ')</li>'; }).join("") : '<li class="text-muted">None yet</li>') + '</ul>';
+        '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 pb-3 mb-3 border-bottom">' +
+        '  <div>' +
+        '    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">' +
+        '      <span class="badge bg-teal-subtle text-dark border">' + c.shortCode + '</span>' +
+        '      <h5 class="fw-bold mb-0">' + c.name + '</h5>' +
+        '      ' + PK.ui.statusBadge(c.status) +
+        (c.verificationStatus ? ' <span class="badge bg-success-subtle text-success border"><i class="bi bi-patch-check-fill me-1"></i>' + c.verificationStatus + '</span>' : '') +
+        '    </div>' +
+        '    <div class="small text-muted">' + (c.legalName || c.name) + '</div>' +
+        '  </div>' +
+        '  <div class="d-flex flex-wrap gap-1">' + (c.types || []).map(function (t) { return '<span class="badge bg-light text-dark border">' + t + '</span>'; }).join("") + '</div>' +
+        '</div>' +
+
+        '<div class="row g-2 mb-3">' +
+        '  <div class="col-6 col-md-3"><div class="bg-light border rounded p-2 text-center"><div class="small text-muted">IRDAI Reg No.</div><div class="fw-bold">' + (c.irdaiNumber || "—") + '</div></div></div>' +
+        '  <div class="col-6 col-md-3"><div class="bg-light border rounded p-2 text-center"><div class="small text-muted">Claim Settlement</div><div class="fw-bold text-success">' + (c.csr || "—") + '</div></div></div>' +
+        '  <div class="col-6 col-md-3"><div class="bg-light border rounded p-2 text-center"><div class="small text-muted">Established</div><div class="fw-bold">' + (c.establishedYear || "—") + '</div></div></div>' +
+        '  <div class="col-6 col-md-3"><div class="bg-light border rounded p-2 text-center"><div class="small text-muted">Active Policies</div><div class="fw-bold text-teal">' + pols.length + '</div></div></div>' +
+        '</div>' +
+
+        (c.description ? '<p class="small text-secondary bg-light border rounded p-3 mb-3 mb-0">' + c.description + '</p>' : '') +
+
+        '<div class="row g-3 mb-4 small">' +
+        '  <div class="col-md-6"><div class="border rounded p-3 h-100">' +
+        '    <h6 class="fw-bold mb-2"><i class="bi bi-telephone me-1 text-teal"></i>Contact &amp; Support</h6>' +
+        '    <div><strong>Partner Email:</strong> ' + (c.contactEmail || "—") + '</div>' +
+        '    <div><strong>Phone:</strong> ' + (c.contactPhone || "—") + '</div>' +
+        '    <div><strong>Grievance Email:</strong> ' + (c.grievanceEmail || "—") + '</div>' +
+        '    <div><strong>Website:</strong> ' + (c.website ? '<a href="' + c.website + '" target="_blank" rel="noopener">' + c.website + '</a>' : "—") + '</div>' +
+        '  </div></div>' +
+        '  <div class="col-md-6"><div class="border rounded p-3 h-100">' +
+        '    <h6 class="fw-bold mb-2"><i class="bi bi-geo-alt me-1 text-teal"></i>Registered Office</h6>' +
+        '    <div><strong>Headquarters:</strong> ' + (c.city || "—") + '</div>' +
+        '    <div class="mt-1"><strong>Address:</strong> ' + (c.registeredAddress || (c.city ? c.city + ", India" : "—")) + '</div>' +
+        '  </div></div>' +
+        '</div>' +
+
+        '<h6 class="fw-bold mb-2">Policies Underwritten (' + pols.length + ')</h6>' +
+        '<div class="table-responsive mb-4"><table class="table table-sm table-hover align-middle mb-0"><thead class="table-light"><tr><th>Plan</th><th>Category</th><th>Cover</th><th>Premium</th><th>Comm.</th><th>Status</th></tr></thead><tbody>' + polRows + '</tbody></table></div>' +
+
+        '<h6 class="fw-bold mb-2">Approved Agents (' + ags.length + ')</h6>' +
+        '<div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><thead class="table-light"><tr><th>Agent</th><th>Insurer Code</th><th>Contact</th><th>Status</th></tr></thead><tbody>' + agRows + '</tbody></table></div>';
+
       viewModal.show();
     }
 
