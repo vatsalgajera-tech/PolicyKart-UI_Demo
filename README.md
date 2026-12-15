@@ -28,8 +28,8 @@ The agent adds each customer's basic details and insurance need, collected onlin
 1. Opens the link and compares the recommended policies.
 2. Selects a policy and fills in the application.
 3. Uploads the required documents.
-4. Pays online.
-5. Sets a personal password right after a successful payment (or keeps their existing login if they already have an account).
+4. Submits the form — the system checks the customer's mobile number: if new, they set a personal password; if already registered, they log in.
+5. The filled application(s) are saved as **Draft** in their Customer Dashboard, where they can review and pay online to submit for agent review.
 
 The agent then reviews the application and approves it, rejects it, or raises a query. The customer uses one dashboard to track applications, payments, claims and policies from all agents. The agent earns commission on each approved policy.
 
@@ -368,7 +368,7 @@ policykart_system_architecture_v3.png
 **Filters**: date, agent, status, type
 **View Agent Totals**: per-agent revenue
 **Export**: downloads CSV |
-| 12. Claims | Shows customer claim details | Filters by status, agent, date; claim detail with documents and decision history (read-only) | **View**: opens claim detail
+| 12. Claims | Shows customer claim details | Filters by status, agent, date; claim detail with structured summary grid, documents and timeline history; oversight actions (Revise/Approve Payout, Mark Settled, Under Investigation, Raise Query, Reject — Raise Query & Reject hidden once Approved) | **View**: opens claim detail
 **Filters/Clear**: apply or reset
 **Export**: downloads CSV |
 | 13. Revenue and Commissions | Shows platform revenue and manages the deduction rates | Cards: registration fees collected, platform charges collected, total commission paid to agents, GST and TDS deducted; commission table per agent and policy; rate settings for platform charge, GST and TDS | **Date range**: reloads figures for the period
@@ -387,7 +387,7 @@ policykart_system_architecture_v3.png
 
 | Page | What the page does | Functionality | Buttons and what each does |
 | --- | --- | --- | --- |
-| 15. Dashboard | Shows agent activity and analysis | Cards: customers, pending, approved, payments, claims, links sent, earnings; charts; "needs action" list; links not opened | **Stat card click**: opens the page
+| 15. Dashboard | Shows agent activity and analysis | Cards: customers, pending, approved, payments, claims, links sent, earnings; side-by-side Sales & Net Earnings bar chart and Applications by Category doughnut chart; scrollable "needs action" list; links not opened | **Stat card click**: opens the page
 **Review**: opens pending application
 **Send Reminder**: WhatsApp reminder for unopened link
 **Add Customer**: opens add popup
@@ -445,20 +445,21 @@ policykart_system_architecture_v3.png
 
 | Page | What the page does | Functionality | Buttons and what each does |
 | --- | --- | --- | --- |
-| 25. Dashboard | Shows an overview of the customer's activity and account | Cards: active policies from all agents, pending applications, open claims, recent payments; status timeline; alerts for agent queries and expiring policies; forced password change on first login (for temporary-password accounts) | **Card click**: opens the related page
+| 25. Dashboard | Shows an overview of the customer's activity and account | Cards: active policies from all agents, pending applications, open claims, recent payments; status timeline; alerts for agent queries, expiring policies, and pending unpaid cart policies; forced password change on first login (for temporary-password accounts) | **Card click**: opens the related page
+**Pay Now / Retry Pay / Remove**: pays or removes unpaid cart drafts
 **Respond to Query**: opens the application to reply
 **Track**: shows application timeline
 **Apply for Claim**: opens claim form
 **Change Password (first login)**: saves new password and unlocks dashboard |
-| 26. My Applications | Shows submitted applications with their status | Status list (Draft, Pending, Query, Approved, Rejected); timeline; agent comments; resume saved drafts (existing customers; new customers resume from the link) | **View/Track**: opens detail and timeline
-**Resume** (existing customers): continues a draft
+| 26. My Applications | Shows submitted applications with their status | Status list (Draft, Pending, Query, Approved, Rejected); timeline; agent comments; direct payment & retry for saved drafts | **View/Track**: opens detail and timeline
+**Pay Now / Retry Pay**: pays unpaid or failed draft directly via payment gateway
+**Remove**: deletes unpaid draft
 **Respond to Query**: replies and resubmits
 **Upload Document**: adds files
 **Download Application PDF**: gets submitted form |
 | 27. Policies | Shows approved policies from all agents and policies offered by agents | Tabs: Active, Recommended (offered by my agents), Expired; policy cards with coverage, premium, validity | **Tabs**: switch lists
-**View Details**: coverage, benefits, exclusions, term
+**View Details**: opens policy details (or Recommended Offer modal with agent info & point-wise benefits)
 **Download Policy Document**: PDF
-**Open Link**: opens the agent's personalized link to apply for a recommended policy
 **Raise Claim**: opens claim form for that policy |
 | 28. Payments | Shows payment history | Transaction list with status; receipts | **View Receipt**: opens receipt
 **Download Receipt**: PDF

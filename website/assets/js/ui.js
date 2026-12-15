@@ -181,8 +181,7 @@ window.PK = window.PK || {};
         '  <div class="pk-nav-section">Workspace</div>' + navHtml +
         '</div>' +
         '<div class="p-3 border-top">' +
-        '  <button class="btn btn-sm btn-outline-danger w-100 mb-2" onclick="PK.ui.logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>' +
-        '  <button type="button" class="btn btn-sm btn-outline-pk w-100" onclick="PK.ui.exportSeedJS()" title="Download current localStorage data as seed.js"><i class="bi bi-download me-1"></i>Save as seed.js</button>' +
+        '  <button class="btn btn-sm btn-outline-danger w-100" onclick="PK.ui.logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign Out</button>' +
         '</div>';
 
       if (!document.getElementById("pkSidebarBackdrop")) {

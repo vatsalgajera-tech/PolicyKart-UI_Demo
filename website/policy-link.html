@@ -73,10 +73,8 @@
           Select Policies</div>
         <div class="pk-step" id="stp2"><span class="badge bg-secondary rounded-circle">2</span> Proposal Form &amp;
           Documents</div>
-        <div class="pk-step" id="stp3"><span class="badge bg-secondary rounded-circle">3</span> Payable Summary &amp;
-          Payment</div>
-        <div class="pk-step" id="stp4"><span class="badge bg-secondary rounded-circle">4</span> Confirmation &amp;
-          Account</div>
+        <div class="pk-step" id="stp3"><span class="badge bg-secondary rounded-circle">3</span> Account &amp;
+          Save Draft</div>
       </div>
 
       <!-- Step 1: Policy Comparison -->
@@ -154,7 +152,7 @@
             <button type="button" class="btn btn-outline-secondary" onclick="saveDraftProgress()">Save Draft &amp;
               Resume Later</button>
             <button type="submit" class="btn btn-pk btn-lg fw-semibold">
-              Review Payable Amount <i class="bi bi-arrow-right ms-1"></i>
+              Save Draft &amp; Continue <i class="bi bi-arrow-right ms-1"></i>
             </button>
           </div>
         </form>
@@ -889,11 +887,91 @@
         return;
       }
 
+      // Check customer registration status by mobile number
+      var formMobile = String((currentFormData.common && currentFormData.common.mobile) || activeCustomer.mobile || "").trim();
+      var normalizedMobile = formMobile.replace(/\D/g, "");
+      var matchedCustomer = db.customers.find(function (c) {
+        var cm = String(c.mobile || "").replace(/\D/g, "");
+        return cm && normalizedMobile && cm === normalizedMobile;
+      });
+
+      var targetCustomer = matchedCustomer || activeCustomer;
+      if (!matchedCustomer && formMobile) {
+        activeCustomer.mobile = formMobile;
+      }
+      if (currentFormData.common && currentFormData.common.fullName) {
+        targetCustomer.name = targetCustomer.name || currentFormData.common.fullName;
+      }
+      if (currentFormData.common && currentFormData.common.email) {
+        targetCustomer.email = targetCustomer.email || currentFormData.common.email;
+      }
+
+      // Save all selected policies as Draft under targetCustomer
+      var sel = getSelectedPolicies();
       var freq = (currentFormData.common && currentFormData.common.paymentFrequency) || "Annual";
-      document.getElementById("step3Freq").value = freq;
-      renderStep3Summary(freq);
-      document.getElementById("payFailAlert").classList.add("d-none");
-      showStep(3);
+      var firstAppId = null;
+
+      sel.forEach(function (pol) {
+        var catData = formDataByCat[pol.category] || currentFormData;
+        var payInfo = PK.store.calculatePayable(db, [pol], freq);
+        var existingDraft = db.applications.find(function (a) {
+          return a.customerId === targetCustomer.id && a.agentId === activeAgent.id && a.status === "Draft" && (a.policyIds || []).indexOf(pol.id) !== -1;
+        });
+        var appId = existingDraft ? existingDraft.id : PK.store.nextId(db, "appCounter", "APP");
+        if (!firstAppId) firstAppId = appId;
+        var obj = {
+          id: appId,
+          customerId: targetCustomer.id,
+          agentId: activeAgent.id,
+          linkToken: activeLink.token,
+          policyIds: [pol.id],
+          primaryCategory: pol.category,
+          status: "Draft",
+          policyNumber: "",
+          validFrom: "",
+          validTill: "",
+          premiumTotal: payInfo.basePremium,
+          annualPremium: payInfo.annualPremium,
+          paymentFrequency: payInfo.frequency,
+          gstAmount: payInfo.gstAmount,
+          payableAmount: payInfo.total,
+          paymentStatus: "Unpaid",
+          paymentId: null,
+          submittedAt: PK.store.nowStr(),
+          updatedAt: PK.store.nowStr(),
+          rejectReason: "",
+          queries: [],
+          timeline: [{ time: PK.store.nowStr(), actor: targetCustomer.name, event: "Application saved as Draft" }],
+          documents: collectUploadedDocsList(),
+          formData: JSON.parse(JSON.stringify(catData))
+        };
+        if (existingDraft) Object.assign(existingDraft, obj);
+        else db.applications.unshift(obj);
+      });
+
+      PK.store.saveDB(db);
+
+      var isAlreadyRegistered = Boolean(targetCustomer.password && String(targetCustomer.password).trim() !== "" && !targetCustomer.mustChangePassword);
+      if (!isAlreadyRegistered) {
+        // New customer: redirect to set password, then Customer Dashboard
+        window.location.href = "create-password.html?customerId=" + encodeURIComponent(targetCustomer.id) + "&appId=" + encodeURIComponent(firstAppId || "");
+        return;
+      }
+
+      // Already registered customer: if already logged in as this customer, go to dashboard; otherwise prompt login
+      var sess = PK.store.getSession();
+      if (sess && sess.role === "customer" && sess.id === targetCustomer.id) {
+        PK.ui.toast("Draft saved! Redirecting to your Customer Dashboard to complete payment.", "success");
+        setTimeout(function () { window.location.href = "customer/dashboard.html"; }, 600);
+        return;
+      }
+
+      pendingLoginCustomerId = targetCustomer.id;
+      document.getElementById("loginModalCustName").textContent = targetCustomer.name + " (" + targetCustomer.mobile + ")";
+      document.getElementById("loginModalIdentifier").value = targetCustomer.email || targetCustomer.mobile || targetCustomer.id;
+      document.getElementById("loginModalPassword").value = "";
+      document.getElementById("loginModalErr").classList.add("d-none");
+      new bootstrap.Modal(document.getElementById("customerLoginModal")).show();
     }
 
     function onStep3FreqChange(freq) {
@@ -1179,6 +1257,54 @@
     }
 
     initPage();
+  </script>
+  <!-- Customer Login Modal (for already-registered customers) -->
+  <div class="modal fade" id="customerLoginModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold"><i class="bi bi-person-check-fill text-teal me-2"></i>Account Found — Sign In</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form onsubmit="handleDraftLogin(event)">
+          <div class="modal-body">
+            <p class="small text-muted mb-3">
+              Your mobile number is already registered with PolicyKart (<strong id="loginModalCustName"></strong>).
+              Your application has been saved as a <strong>Draft</strong>. Sign in to view it in your Customer Dashboard and complete payment.
+            </p>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Email / Mobile / Customer ID</label>
+              <input type="text" class="form-control bg-light" id="loginModalIdentifier" readonly>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Password <span class="text-danger">*</span></label>
+              <input type="password" class="form-control" id="loginModalPassword" placeholder="Enter your password" required>
+            </div>
+            <div id="loginModalErr" class="alert alert-danger py-2 small d-none"></div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="submit" class="btn btn-pk w-100 fw-semibold">Sign In &amp; Open Dashboard <i class="bi bi-arrow-right ms-1"></i></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var pendingLoginCustomerId = null;
+    function handleDraftLogin(e) {
+      e.preventDefault();
+      var pwd = document.getElementById("loginModalPassword").value;
+      var errEl = document.getElementById("loginModalErr");
+      var cust = PK.store.getCustomer(db, pendingLoginCustomerId);
+      if (!cust || cust.password !== pwd) {
+        errEl.textContent = "Invalid password. Please try again.";
+        errEl.classList.remove("d-none");
+        return;
+      }
+      PK.store.setSession({ role: "customer", id: cust.id, name: cust.name, email: cust.email });
+      window.location.href = "customer/dashboard.html";
+    }
   </script>
 </body>
 
