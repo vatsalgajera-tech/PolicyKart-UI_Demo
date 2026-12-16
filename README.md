@@ -95,7 +95,7 @@ The Insurance Agent is responsible for managing customers, assisting them with e
 
 The Customer is responsible for exploring insurance recommendations, submitting applications, and managing policy-related activities.
 
-- **Account Management:** Set a personal password immediately after a successful payment (or update a temporary password on first login) and manage personal information.
+- **Account Management:** Set a personal password upon submitting the proposal form if new (checked by mobile number), or sign in if already registered, and manage personal information.
 - **Policy Recommendations:** Receive and review personalized insurance recommendations.
 - **Policy Application:** Apply for suitable insurance policies.
 - **Document Submission:** Upload required documents for policy verification and processing.
@@ -197,8 +197,8 @@ The Customer is responsible for exploring insurance recommendations, submitting 
 
 | ID | User Story |
 | --- | --- |
-| ACC-1 | As a **System**, I want to assign a customer ID and redirect a new customer to the password creation screen immediately after a successful payment so that they can set their own password and access their dashboard. |
-| ACC-2 | As a **Customer**, I want to set my personal password right after payment (with my email/Customer ID as username) and receive confirmation via SMS/email so that I can log in anytime. |
+| ACC-1 | As a **System**, I want to check the customer's mobile number on proposal form submission, save the application as Draft, and redirect a new customer to the password creation screen (or prompt an existing customer to sign in) so that they can access their dashboard and complete payment. |
+| ACC-2 | As a **Customer**, I want to set my personal password right after submitting my proposal form (with my email/Customer ID as username) and receive confirmation via SMS/email so that I can log in anytime and pay for my Draft applications. |
 | ACC-3 | As a **Customer**, if my account is provisioned with a temporary password instead of immediate setup, I want to be forced to change it on first login so that my account is secure. |
 | ACC-4 | As a **System**, if the customer's mobile number already has an account with a password, I want to add the new application to that account and keep their existing login instead of creating new credentials. |
 
@@ -539,7 +539,7 @@ This application provides the 3 types of insurance which are listed below.
 1. **Common block:** personal details, contact, KYC, bank details, policy.
 2. **Type-specific block:** show only the section for the selected policy type.
 3. **Documents:** one upload list per type.
-4. **Declaration and payment:** consent, e-sign, then payment.
+4. **Declaration and Draft Save:** consent, e-sign, mobile-based account check (set password or sign in), then save as Draft to pay from the Customer Dashboard.
 
 ---
 
